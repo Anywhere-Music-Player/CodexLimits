@@ -22,7 +22,7 @@ final class AppState: NSObject, ObservableObject {
     @Published private(set) var widgetLayoutStyle: WidgetLayoutStyle
 
     private let publicResets = PublicResets()
-    lazy var publicResetMenu = PublicResetMenu(resets: publicResets)
+    lazy var publicResetMenu = PublicResetMenu(resets: publicResets, defaults: AppGroupDefaults.shared)
     private let browserService = CodexAppServer()
     private var loginTask: Task<Void, Never>?
     private var refreshGeneration = UUID()

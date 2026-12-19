@@ -18,7 +18,7 @@ final class PublicResetMenu: NSObject, ObservableObject, NSMenuDelegate {
     private var cancellables = Set<AnyCancellable>()
     private var tick: AnyCancellable?
 
-    init(resets: PublicResets, defaults: UserDefaults? = AppGroupDefaults.shared) {
+    init(resets: PublicResets, defaults: UserDefaults?) {
         self.defaults = defaults
         self.showsUpcomingReset = defaults?.object(forKey: Self.visibilityKey) as? Bool ?? true
         self.resets = resets
