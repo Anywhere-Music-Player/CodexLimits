@@ -162,12 +162,13 @@ struct SettingsView: View {
     private var menuBarPreview: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Preview").font(.headline)
-            HStack {
+            HStack(spacing: 10) {
                 Spacer()
                 if state.isMenuBarItemVisible {
-                    if let snapshot = state.snapshot,
-                       snapshot.primaryWindow != nil || snapshot.secondaryWindow != nil,
-                       state.showsPercentagesInMenuBar || state.showsProgressInMenuBar {
+                    let hasUsage = (state.snapshot?.primaryWindow != nil || state.snapshot?.secondaryWindow != nil)
+                        && (state.showsPercentagesInMenuBar || state.showsProgressInMenuBar)
+                    UpcomingResetPreview(menu: state.publicResetMenu, textSize: state.menuBarTextSize, hasUsage: hasUsage)
+                    if hasUsage, let snapshot = state.snapshot {
                         VStack(spacing: 1) {
                             MenuBarLabelPreview(title: MenuBarPresentation.title(
                                 windows: [snapshot.primaryWindow, snapshot.secondaryWindow].compactMap { $0 },
@@ -178,8 +179,6 @@ struct SettingsView: View {
                             Text("\(String(localized: "usage.updated").trimmingCharacters(in: .whitespacesAndNewlines)) \(snapshot.fetchedAt.formatted(date: .omitted, time: .shortened))")
                                 .font(.system(size: 7)).foregroundStyle(.secondary)
                         }
-                    } else {
-                        Image("MenuBarIcon").renderingMode(.template)
                     }
                 }
                 Spacer()
@@ -261,7 +260,7 @@ struct SettingsView: View {
 
     private var launchAtLoginPanel: some View {
         VStack(alignment: .leading, spacing: 14) {
-            settingsToggle("Launch at login", isOn: Binding(
+            Self.settingsToggle("Launch at login", isOn: Binding(
                 get: { launchAtLogin.isEnabled },
                 set: { launchAtLogin.setEnabled($0) }
             ))
@@ -340,14 +339,15 @@ struct SettingsView: View {
                 Divider()
 
                 VStack(spacing: 16) {
-                    settingsToggle("Show percentages", isOn: Binding(
+                    Self.settingsToggle("Show percentages", isOn: Binding(
                         get: { state.showsPercentagesInMenuBar },
                         set: { state.updateShowsPercentagesInMenuBar($0) }
                     ))
-                    settingsToggle("Show progress", isOn: Binding(
+                    Self.settingsToggle("Show progress", isOn: Binding(
                         get: { state.showsProgressInMenuBar },
                         set: { state.updateShowsProgressInMenuBar($0) }
                     ))
+                    UpcomingResetToggle(menu: state.publicResetMenu)
                 }
 
                 Divider()
@@ -374,7 +374,7 @@ struct SettingsView: View {
         .dashboardPanel()
     }
 
-    private func settingsToggle(_ title: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
+    fileprivate static func settingsToggle(_ title: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
         HStack {
             Text(title).font(.system(size: 13, weight: .medium))
             Spacer()
@@ -894,6 +894,29 @@ struct UsageResetCreditsPanel: View {
         .font(.system(size: 13))
         .frame(maxWidth: .infinity, alignment: .leading)
         .dashboardPanel()
+    }
+}
+
+private struct UpcomingResetToggle: View {
+    @ObservedObject var menu: PublicResetMenu
+
+    var body: some View {
+        SettingsView.settingsToggle("Show upcoming reset", isOn: $menu.showsUpcomingReset)
+    }
+}
+
+private struct UpcomingResetPreview: View {
+    @ObservedObject var menu: PublicResetMenu
+    let textSize: MenuBarTextSize
+    let hasUsage: Bool
+
+    var body: some View {
+        if let countdown = menu.countdown {
+            Image(nsImage: countdown.image(beside: nil, textSize: textSize))
+                .accessibilityLabel(countdown.detail)
+        } else if !hasUsage {
+            Image("MenuBarIcon").renderingMode(.template)
+        }
     }
 }
 

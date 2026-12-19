@@ -115,6 +115,7 @@ struct PresentationChecks {
                 .contains("04:19:06"), "Expiration formatting must use the selected time zone")
         let shortExpiration = ResetExpiration.shortText(for: firstExpiration, locale: ukrainian, timeZone: kyiv)
         _ = NSApplication.shared
+        let countdown = try PublicResetChecks.run()
         let resetsMenu = NSMenu()
         func updateResetsMenu(_ credits: UsageResetCredits?, _ status: UsageStatus = .ready,
                               at date: Date = beforeExpiration) {
@@ -232,7 +233,33 @@ struct PresentationChecks {
                               "Stale menu usage must remain visibly faded, including progress meters")
                         check(abs(alphaSum(fadedBitmap, rows: subtitleRows) - subtitleAlpha) < 1,
                               "Fading stale usage must not fade the status line")
+                        let combined = countdown.image(beside: normal, textSize: textSize)
+                        let bitmap = rasterize(combined, scale: scale, appearance: appearance)
+                        let offset = bitmap.pixelsWide - normalBitmap.pixelsWide
+                        check(offset > 0 && bitmap.pixelsHigh == normalBitmap.pixelsHigh,
+                              "The reset stays left of the unchanged usage image")
+                        let red = (0..<(offset - 10 * scale)).contains { x in
+                            (0..<bitmap.pixelsHigh).contains { y in
+                                let c = bitmap.colorAt(x: x, y: y)!
+                                return c.alphaComponent > 0.5 && c.redComponent > c.greenComponent + 0.3
+                            }
+                        }
+                        check(red, "The countdown must render in red")
+                        let lowerLeftHasRed = (0..<(offset - 10 * scale)).contains { x in
+                            subtitleRows.contains { y in
+                                let c = bitmap.colorAt(x: x, y: y)!
+                                return c.alphaComponent > 0.1 && c.redComponent > c.greenComponent + 0.3
+                            }
+                        }
+                        check(!lowerLeftHasRed, "The date row must not include a red progress bar")
+                        check((0..<normalBitmap.pixelsWide).allSatisfy { x in
+                            (0..<normalBitmap.pixelsHigh).allSatisfy { y in
+                                normalBitmap.colorAt(x: x, y: y) == bitmap.colorAt(x: x + offset, y: y)
+                            }
+                        }, "The right block must preserve both usage lines pixel for pixel")
                         if let menuRenderPath, scale == 2 {
+                            try bitmap.representation(using: .png, properties: [:])!.write(to:
+                                URL(fileURLWithPath: "\(menuRenderPath)/countdown-\(dark ? "dark" : "light")-\(textSize.rawValue)-\(mode).png"))
                             try normalBitmap.representation(using: .png, properties: [:])!.write(to:
                                 URL(fileURLWithPath: "\(menuRenderPath)/\(dark ? "dark" : "light")-\(textSize.rawValue)-\(mode).png"))
                         }

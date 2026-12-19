@@ -25,11 +25,14 @@
 | Adaptive limits | Shows the available 5-hour and weekly limits; weekly-only accounts have no empty 5-hour placeholder. |
 | Desktop widgets | Small and medium widgets in Classic, Segments, and Ring themes. |
 | Reset tracking | Reset dates and localized countdowns, without a redundant remaining label. |
+| Global resets | [Codex Resets](https://codex-resets.com/) supplies public announcements and up to three recent regular reset reports. The upcoming countdown is on by default. Turn it off in Settings → Menu bar without hiding history. |
 | Available resets | Available usage limit resets with compact local expiration dates at the top of the menu and full dates in General settings. |
 | Personalization | Usage colors and sidebar settings with theme previews in both sizes and appearances. |
 | About in Settings | App version and build, developer and license information, project links, and copyable system details for bug reports. |
 | Refresh | Choose an interval of 1, 2, 3, or 5 minutes. |
 | Sign-in | Authenticate through an embedded ChatGPT web view. |
+
+The app checks the [public status API](https://codex-resets.com/api/v1/status) alongside usage refreshes, without sending account data. The Global resets submenu loads history on demand and caches it in memory. Report times are local publication times. Your account may update at a different time. Forecasts and banked reset credits do not start a countdown.
 
 ## Settings & widget themes
 

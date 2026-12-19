@@ -21,6 +21,8 @@ final class AppState: NSObject, ObservableObject {
     @Published private(set) var menuBarTextSize: MenuBarTextSize
     @Published private(set) var widgetLayoutStyle: WidgetLayoutStyle
 
+    private let publicResets = PublicResets()
+    lazy var publicResetMenu = PublicResetMenu(resets: publicResets)
     private let browserService = CodexAppServer()
     private var loginTask: Task<Void, Never>?
     private var refreshGeneration = UUID()
@@ -64,6 +66,7 @@ final class AppState: NSObject, ObservableObject {
 
     func refresh() async {
         guard !isRefreshing, !isSigningIn else { return }
+        publicResets.refresh()
         let generation = refreshGeneration
         isRefreshing = true
         defer {
@@ -175,6 +178,7 @@ final class AppState: NSObject, ObservableObject {
     }
 
     func shutDown() {
+        publicResets.stop()
         loginTask?.cancel()
         refreshTask?.cancel()
         snapshotSyncTask?.cancel()

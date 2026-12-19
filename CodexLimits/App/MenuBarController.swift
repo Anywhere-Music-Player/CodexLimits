@@ -5,17 +5,27 @@ import Combine
 final class MenuBarController: NSObject, NSMenuDelegate {
     private let state: AppState
     private let statusItem: NSStatusItem
+    private let publicResetMenu: PublicResetMenu
     private var cancellables: Set<AnyCancellable> = []
 
     init(state: AppState) {
         self.state = state
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        self.publicResetMenu = state.publicResetMenu
         super.init()
         statusItem.isVisible = state.isMenuBarItemVisible
         configureMenu()
         updateTitle(state.snapshot)
 
         NotificationCenter.default.publisher(for: .usageColorSettingsDidChange)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.updateTitle(self.state.snapshot)
+            }
+            .store(in: &cancellables)
+
+        publicResetMenu.$countdown
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 guard let self else { return }
@@ -67,6 +77,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             usageStatus: state.usageStatus,
             date: Date()
         ).forEach { menu.addItem($0) }
+        menu.addItem(publicResetMenu.historyItem)
+        menu.addItem(.separator())
         menu.addItem(makeItem(
             String(localized: "content.refreshNow"),
             systemImage: "arrow.clockwise",
@@ -107,7 +119,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func updateTitle(_ snapshot: UsageSnapshot?, showsProgress: Bool? = nil) {
         guard let button = statusItem.button else { return }
-        button.toolTip = state.usageStatus.message
+        let countdown = publicResetMenu.countdown
+        button.toolTip = countdown?.detail ?? state.usageStatus.message
         let progress = showsProgress ?? state.showsProgressInMenuBar
         guard state.showsPercentagesInMenuBar || progress, let snapshot else {
             showIcon(in: button)
@@ -144,20 +157,32 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                 ?? "\(updatedLabel) \(updatedTime)",
             attributes: attributes
         )
-        let image = MenuBarPresentation.statusImage(
+        let usage = MenuBarPresentation.statusImage(
             title: title, subtitle: updatedTitle,
             dimsTitle: state.usageStatus.needsAttention
         )
+        let image = countdown?.image(beside: usage, textSize: state.menuBarTextSize) ?? usage
         button.image = image
         statusItem.length = image.size.width + 12
         let percentages = MenuBarPresentation.title(
             windows: windows, showsPercentages: true, showsProgress: false,
             textSize: state.menuBarTextSize
         ).string
-        button.setAccessibilityLabel("\(percentages), \(updatedTitle.string)")
+        let label = [countdown?.detail, percentages, updatedTitle.string].compactMap { $0 }.joined(separator: ", ")
+        button.setAccessibilityLabel(label)
     }
 
     private func showIcon(in button: NSButton) {
+        if let countdown = publicResetMenu.countdown {
+            let image = countdown.image(beside: nil, textSize: state.menuBarTextSize)
+            button.contentTintColor = nil
+            button.imagePosition = .imageOnly
+            button.imageScaling = .scaleNone
+            button.image = image
+            statusItem.length = image.size.width + 12
+            button.setAccessibilityLabel(countdown.detail)
+            return
+        }
         button.setAccessibilityLabel(state.usageStatus.message ?? "CodexLimits")
         statusItem.length = NSStatusItem.squareLength
         if state.usageStatus.needsAttention {
@@ -203,12 +228,14 @@ enum MenuBarPresentation {
     static func statusImage(
         title: NSAttributedString,
         subtitle: NSAttributedString,
-        dimsTitle: Bool
+        dimsTitle: Bool,
+        titleOffset: CGFloat? = nil
     ) -> NSImage {
         let titleSize = title.size()
         let subtitleSize = subtitle.size()
+        let titleY = titleOffset ?? (ceil(subtitleSize.height) + 1)
         let size = NSSize(width: ceil(max(titleSize.width, subtitleSize.width)),
-                          height: ceil(titleSize.height) + 1 + ceil(subtitleSize.height))
+                          height: ceil(titleSize.height) + titleY)
         // Subviews with Auto Layout inside NSStatusBarButton can repeatedly invalidate
         // AppKit's menu-bar replicant snapshots. Draw both lines as a single cached image.
         // The drawing representation remains sharp at each display's backing scale.
@@ -218,8 +245,7 @@ enum MenuBarPresentation {
                 NSGraphicsContext.current?.cgContext.setAlpha(0.5)
                 NSGraphicsContext.current?.cgContext.beginTransparencyLayer(auxiliaryInfo: nil)
             }
-            title.draw(at: NSPoint(x: (size.width - titleSize.width) / 2,
-                                   y: ceil(subtitleSize.height) + 1))
+            title.draw(at: NSPoint(x: (size.width - titleSize.width) / 2, y: titleY))
             if dimsTitle {
                 NSGraphicsContext.current?.cgContext.endTransparencyLayer()
             }
