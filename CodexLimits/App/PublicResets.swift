@@ -137,8 +137,48 @@ final class PublicResets {
     private var retryHistoryAt = Date.distantPast
     private let load: (PublicResetAPI.Endpoint) async throws -> Data
 
-    init(load: @escaping (PublicResetAPI.Endpoint) async throws -> Data = PublicResetAPI.load) {
+    private let defaults: UserDefaults
+    private static let refillKey = "PublicResets.lastFullQuota"
+    private var lastRefill: Date?
+
+    init(defaults: UserDefaults = .standard,
+         load: @escaping (PublicResetAPI.Endpoint) async throws -> Data = PublicResetAPI.load) {
+        self.defaults = defaults
+        let timestamp = defaults.double(forKey: Self.refillKey)
+        if timestamp > 0, timestamp <= Date().timeIntervalSince1970 {
+            lastRefill = Date(timeIntervalSince1970: timestamp)
+            // Preserve a confirmed refill supplied on the first launch after an upgrade.
+            if defaults.volatileDomain(forName: UserDefaults.argumentDomain)[Self.refillKey] != nil {
+                defaults.set(timestamp, forKey: Self.refillKey)
+            }
+        }
         self.load = load
+    }
+
+    // A public deadline can outlive the actual refill. Keep just one local
+    // timestamp so a late status response or a relaunch cannot revive it.
+    func observe(_ snapshot: UsageSnapshot?, previous: UsageSnapshot?) {
+        guard let snapshot else {
+            lastRefill = nil
+            defaults.removeObject(forKey: Self.refillKey)
+            return
+        }
+        let windows = [snapshot.primaryWindow, snapshot.secondaryWindow].compactMap { $0 }
+        guard !windows.isEmpty, windows.allSatisfy({ $0.usedPercent == 0 }),
+              snapshot.fetchedAt > (previous?.fetchedAt ?? .distantPast),
+              snapshot.fetchedAt > (lastRefill ?? .distantPast) else { return }
+        if let previous {
+            let prior = [previous.primaryWindow, previous.secondaryWindow].compactMap { $0 }
+            guard prior.contains(where: { $0.usedPercent > 0 }),
+                  !prior.contains(where: { $0.usedPercent > 0 && $0.resetAt.map { $0 <= snapshot.fetchedAt } == true }),
+                  (snapshot.resetCredits?.availableCount ?? 0) >= (previous.resetCredits?.availableCount ?? 0)
+            else { return }
+        } else if lastRefill != nil {
+            return
+        }
+        lastRefill = snapshot.fetchedAt
+        defaults.set(snapshot.fetchedAt.timeIntervalSince1970, forKey: Self.refillKey)
+        if let upcoming, upcoming.announcedAt <= snapshot.fetchedAt { setUpcoming(nil) }
     }
 
     func refresh() {
@@ -151,7 +191,8 @@ final class PublicResets {
                 try Task.checkCancellation()
                 let now = Date()
                 let status = try PublicResetAPI.status(data, now: now)
-                setUpcoming(status.upcoming(at: now))
+                let event = status.upcoming(at: now)
+                setUpcoming(event.flatMap { $0.announcedAt > (lastRefill ?? .distantPast) ? $0 : nil })
                 if latestID != status.latestReset?.id {
                     latestID = status.latestReset?.id
                     if history != .idle {

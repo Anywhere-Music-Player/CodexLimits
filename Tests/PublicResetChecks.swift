@@ -123,11 +123,14 @@ enum PublicResetChecks {
         check(changes == 34, "A twelve-hour window should need 34 scheduled ticks including expiry")
         check(!kyiv.subtitle.contains("By") && !kyiv.detail.contains("@"), "Do not display the author or prefix the date")
 
+        let suite = "PublicResetChecks.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
         var response = status(alert)
         var page = history("41")
         var statusReads = 0
         var historyReads = 0
-        let resets = PublicResets { endpoint in
+        let resets = PublicResets(defaults: defaults) { endpoint in
             switch endpoint {
             case .status:
                 statusReads += 1
@@ -138,9 +141,6 @@ enum PublicResetChecks {
             }
         }
         defer { resets.stop() }
-        let suite = "PublicResetChecks.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
         let menu = PublicResetMenu(resets: resets, defaults: defaults)
         check(menu.showsUpcomingReset, "Upcoming resets must be enabled on first launch")
         var publications = 0
@@ -203,6 +203,46 @@ enum PublicResetChecks {
         waitFor { resets.upcoming == nil }
         check(menu.countdown == nil && !menu.historyItem.submenu!.items.contains { ($0.representedObject as? URL) == active?.postURL },
               "Remove deadline and links without waiting for the next refresh")
+        func usage(_ used: Double, seconds: Double = 0, due: Double = 600) -> UsageSnapshot {
+            UsageSnapshot(fetchedAt: now.addingTimeInterval(seconds), primaryWindow: nil,
+                          secondaryWindow: UsageWindow(kind: .secondary, usedPercent: used,
+                              resetAt: now.addingTimeInterval(due), limitWindowSeconds: 604800))
+        }
+        response = status(alert)
+        resets.refresh()
+        waitFor { menu.countdown != nil }
+        let full = usage(0)
+        let prior = usage(78, seconds: -60)
+        resets.observe(full, previous: usage(78, seconds: -60, due: -5))
+        check(menu.countdown != nil, "A scheduled rollover is not an early reset")
+        resets.observe(usage(0.1), previous: prior)
+        check(menu.countdown != nil, "Rounded values must not dismiss an announcement")
+        let partial = UsageSnapshot(fetchedAt: now,
+            primaryWindow: UsageWindow(kind: .primary, usedPercent: 10, resetAt: nil, limitWindowSeconds: 18000),
+            secondaryWindow: full.secondaryWindow)
+        resets.observe(partial, previous: prior)
+        check(menu.countdown != nil, "A partial refill is not a general reset")
+        resets.observe(full, previous: prior)
+        check(menu.countdown == nil && resets.upcoming == nil, "Hide immediately after an early refill")
+        var reads = 0
+        let restarted = PublicResets(defaults: defaults) { _ in reads += 1; return response }
+        defer { restarted.stop() }
+        restarted.observe(usage(3, seconds: 10), previous: nil)
+        restarted.refresh()
+        waitFor { reads == 1 }
+        check(restarted.upcoming == nil, "A stale announcement must stay hidden after restart and usage")
+        restarted.observe(nil, previous: nil)
+        restarted.refresh()
+        waitFor { reads == 2 }
+        check(restarted.upcoming != nil, "A different account must not inherit a dismissal")
+        restarted.observe(full, previous: nil)
+        check(restarted.upcoming == nil, "An already full stored snapshot can precede the upgrade")
+        response = status(alert.replacingOccurrences(of: posted, with: generated))
+        restarted.observe(nil, previous: nil)
+        restarted.observe(usage(0, seconds: -120), previous: nil)
+        restarted.refresh()
+        waitFor { reads == 3 }
+        check(restarted.upcoming != nil, "A later announcement must still appear")
         print("Passed \(checks) public reset checks")
         return kyiv
     }

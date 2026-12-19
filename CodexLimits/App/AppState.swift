@@ -9,7 +9,10 @@ final class AppState: NSObject, ObservableObject {
     private static let loginStateKey = "CodexLimits.isLoggedIn"
 
     @Published private(set) var snapshot: UsageSnapshot? {
-        didSet { resetExpiry.update(snapshot?.resetCredits, status: usageStatus) }
+        didSet {
+            publicResets.observe(snapshot, previous: oldValue)
+            resetExpiry.update(snapshot?.resetCredits, status: usageStatus)
+        }
     }
     @Published private(set) var usageStatus: UsageStatus {
         didSet {
@@ -57,6 +60,7 @@ final class AppState: NSObject, ObservableObject {
         resetExpiry.update(snapshot?.resetCredits, status: usageStatus)
 
         guard startsServices else { return }
+        if let storedSnapshot { publicResets.observe(storedSnapshot, previous: nil) }
         UsageStatusStore.save(usageStatus)
         NSWorkspace.shared.notificationCenter.addObserver(
             self,
