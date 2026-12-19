@@ -300,6 +300,8 @@ struct PresentationChecks {
         check(UsageStatus.signedOut.message != UsageStatus.failed.message,
               "Authentication and refresh failure must be distinguishable")
         let about = AboutInformation()
+        check(about.copyright == "© 2026 \(AboutInformation.developer)",
+              "The copyright fallback must include the full developer name")
         check(about.version == "42.7.3" && about.build == "123",
               "About must read version and build from the running bundle, not a hard-coded release")
         check(about.identifier == Bundle.main.bundleIdentifier

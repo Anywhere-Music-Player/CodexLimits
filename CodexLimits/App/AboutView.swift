@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 
 struct AboutInformation {
+    static let developer = "Volodymyr Klymenko"
     static let repositoryURL = URL(string: "https://github.com/Anywhere-Music-Player/CodexLimits")!
     static let releasesURL = repositoryURL.appendingPathComponent("releases")
     static let issuesURL = repositoryURL.appendingPathComponent("issues/new/choose")
@@ -18,7 +19,7 @@ struct AboutInformation {
         version = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
         build = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "—"
         identifier = bundle.bundleIdentifier ?? "—"
-        copyright = bundle.object(forInfoDictionaryKey: "NSHumanReadableCopyright") as? String ?? "© 2026 Volodymyr"
+        copyright = bundle.object(forInfoDictionaryKey: "NSHumanReadableCopyright") as? String ?? "© 2026 \(Self.developer)"
         systemVersion = ProcessInfo.processInfo.operatingSystemVersionString
         #if arch(arm64)
         architecture = "Apple silicon (arm64)"
@@ -69,7 +70,7 @@ struct AboutView: View {
             VStack(spacing: 12) {
                 LabeledContent("Version") { Text(verbatim: information.version) }
                 LabeledContent("Build") { Text(verbatim: information.build) }
-                LabeledContent("Developer") { Text(verbatim: "Volodymyr Klymenko") }
+                LabeledContent("Developer") { Text(verbatim: AboutInformation.developer) }
                 LabeledContent("License") {
                     Link(destination: AboutInformation.licenseURL) { Text(verbatim: "MIT") }
                 }
