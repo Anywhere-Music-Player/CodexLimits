@@ -1,49 +1,153 @@
 <p align="center">
-  <img src="Docs/Images/AppIcon.png" alt="CodexLimits app icon" width="128" height="128">
+  <img src="Docs/Images/AppIcon.png" width="104" height="104" alt="CodexLimits app icon">
 </p>
-<h1 align="center">CodexLimits</h1>
-<p align="center">Your remaining ChatGPT Codex usage, at a glance.<br>A native macOS menu bar app with desktop widgets.</p>
-
+<h1 align="center">📊 CodexLimits</h1>
 <p align="center">
-  <a href="https://github.com/Anywhere-Music-Player/CodexLimits/releases/latest"><img src="https://img.shields.io/github/v/release/Anywhere-Music-Player/CodexLimits" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/platform-macOS-000000?logo=apple&amp;logoColor=white" alt="Platform: macOS">
-  <img src="https://img.shields.io/badge/Swift-SwiftUI-F05138?logo=swift&amp;logoColor=white" alt="Built with Swift and SwiftUI">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Anywhere-Music-Player/CodexLimits" alt="License: MIT"></a>
+  <strong>How much Codex usage do you have left?</strong><br>
+  See your 5-hour and weekly limits in the macOS menu bar or on your desktop.
 </p>
 <p align="center">
-  <a href="#quick-start">Build &amp; install</a> ·
-  <a href="#development">Development</a> ·
-  <a href="https://github.com/Anywhere-Music-Player/CodexLimits/releases">Releases</a> ·
-  <a href="https://github.com/Anywhere-Music-Player/CodexLimits/issues">Report an issue</a>
+  <a href="#quick-start">Build &amp; run</a> ·
+  <a href="https://github.com/Anywhere-Music-Player/CodexLimits/releases/tag/26.12.1">Release 26.12.1</a> ·
+  <a href="https://github.com/Anywhere-Music-Player/CodexLimits/issues">Report an issue</a> ·
+  <a href="LICENSE">MIT license</a>
 </p>
-
-## At a glance
-
-| Feature | What you get |
-| --- | --- |
-| Menu bar | Remaining percentages, compact progress meters, or both, with an immediate settings preview. |
-| Adaptive limits | Shows the available 5-hour and weekly limits; weekly-only accounts have no empty 5-hour placeholder. |
-| Desktop widgets | Small and medium widgets in Classic, Segments, and Ring themes. |
-| Reset tracking | Reset dates and localized countdowns, without a redundant remaining label. |
-| Global resets | [Codex Resets](https://codex-resets.com/) supplies public announcements and up to three recent regular reset reports. The upcoming countdown is on by default. Turn it off in Settings → Menu bar without hiding history. |
-| Available resets | Available usage limit resets with compact local expiration dates at the top of the menu and full dates in General settings. |
-| Personalization | Usage colors and sidebar settings with theme previews in both sizes and appearances. |
-| About in Settings | App version and build, developer and license information, project links, and copyable system details for bug reports. |
-| Refresh | Choose an interval of 1, 2, 3, or 5 minutes. |
-| Sign-in | Authenticate through an embedded ChatGPT web view. |
-
-The app checks the [public status API](https://codex-resets.com/api/v1/status) alongside usage refreshes, without sending account data. The Global resets submenu loads history on demand and caches it in memory. Report times are local publication times. Your account may update at a different time. Forecasts and banked reset credits do not start a countdown.
-
-## Settings & widget themes
 
 <p align="center">
-  <img src="Themes.png" alt="CodexLimits Themes settings showing Classic, Segments, and Ring widgets in medium and small sizes" width="820">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/GlobalResets-Dark.png">
+    <img src="Docs/Images/GlobalResets-Light.png" width="820" alt="CodexLimits menu with 86% and 54% remaining, a scheduled global reset and three recent reports from Codex Resets">
+  </picture>
 </p>
-<p align="center"><sub>Theme previews use sample data. Actual limits depend on your account.</sub></p>
 
-## Quick start
+<p align="center"><sub>Demo · 19 December 2026, 15:20 in Kyiv. Native app views use sample data. The macOS menu layout and wallpaper are simulated.</sub></p>
 
-Download the source archive from the [latest release](https://github.com/Anywhere-Music-Player/CodexLimits/releases/latest), or clone the repository below. Releases currently provide source code; build the app with Xcode on macOS:
+## ⏱️ Your limits at a glance
+
+Here, **86%** of the 5-hour allowance and **54%** of the weekly allowance remain. The timestamp tells you when CodexLimits last updated the numbers. If your account has only a weekly limit, you’ll see a single value.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/MenuBar-Dark.png">
+    <img src="Docs/Images/MenuBar-Light.png" width="820" alt="Compact meters and remaining percentages with the last update time below">
+  </picture>
+</p>
+
+When [Codex Resets](https://codex-resets.com/) reports a scheduled global reset, a red countdown appears next to your limits. The second line shows the deadline in your time zone. The reset may happen earlier.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/MenuBarAnnouncement-Dark.png">
+    <img src="Docs/Images/MenuBarAnnouncement-Light.png" width="820" alt="A global reset is due in about 11 hours, by 02:00 on 20 December">
+  </picture>
+</p>
+
+Open **Global resets** to see the announcement, its source and up to three recent regular resets. The times show when each report was published. Your own limits may refresh at a different time. Forecasts and personal reset credits never trigger the red countdown.
+
+## ⏳ Personal reset credits
+
+Open the menu to see how many resets you have available and when they expire. **Settings → General** shows the full local timestamps. CodexLimits never redeems a credit.
+
+<details>
+<summary>📅 See exact expiration times in General</summary>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/General-Dark.png">
+    <img src="Docs/Images/General-Light.png" width="820" alt="General settings showing three available credits with expiration dates in Kyiv time, launch at login and refresh intervals">
+  </picture>
+</p>
+
+</details>
+
+> **New in 26.12.1** · An orange reminder highlights the next reset credit to expire. Hourglasses mark every credit expiring within 24 hours.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/PersonalResets-Dark.png">
+    <img src="Docs/Images/PersonalResets-Light.png" width="720" alt="Three available resets. Hourglasses mark the two that expire within 24 hours, in about 6 and 14 hours.">
+  </picture>
+</p>
+
+The menu bar highlights the **next credit to expire**. The countdown switches from approximate hours to minutes in the final hour. When the credit expires or a refresh shows it was used, the reminder moves to the next eligible credit. A count without an expiration time cannot trigger a reminder.
+
+### 🔍 Two countdowns, two different events
+
+<table>
+  <tr><th>Personal credit expires</th><th>Global reset announced</th></tr>
+  <tr>
+    <td><p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/ExpiryDetail-Dark.png">
+    <img src="Docs/Images/ExpiryDetail-Light.png" width="400" alt="Orange reminder for a credit expiring at 21:20 today">
+  </picture>
+</p></td>
+    <td><p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/AnnouncementDetail-Dark.png">
+    <img src="Docs/Images/AnnouncementDetail-Light.png" width="400" alt="Red countdown to a global reset by 02:00 tomorrow">
+  </picture>
+</p></td>
+  </tr>
+</table>
+
+Both can appear together. Here, one credit expires at **21:20** and the global reset is due by **02:00** the next day.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BothReminders-Dark.png">
+    <img src="Docs/Images/BothReminders-Light.png" width="776" alt="Orange expiration reminder and red global countdown alongside the two remaining allowances">
+  </picture>
+</p>
+
+## 🎛️ Make the menu bar yours
+
+In **Settings → Menu bar**, choose percentages, progress meters or both. Try different text sizes in the live preview. Adjust the colors under **Usage colors**.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/MenuBarSettings-Dark.png">
+    <img src="Docs/Images/MenuBarSettings-Light.png" width="820" alt="Menu bar settings with a live preview, display options, two reminder switches and three text sizes">
+  </picture>
+</p>
+
+- **Show upcoming reset** controls the red countdown and the announcement in the submenu. The history stays available either way.
+- **Show resets expiring within 24 hours** controls the orange reminder independently. Both switches are on by default.
+
+<details>
+<summary>🎨 Customize usage colors for light and dark mode</summary>
+
+Choose a color for each of the five remaining usage ranges. The sliders adjust hue, saturation and brightness across both palettes.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/UsageColors-Dark.png">
+    <img src="Docs/Images/UsageColors-Light.png" width="820" alt="Usage colors with light and dark previews, five color ranges and shared adjustment sliders">
+  </picture>
+</p>
+
+</details>
+
+## 🖥️ Desktop widgets
+
+Choose **Classic**, **Segments** or **Ring** in **Settings → Themes**. Preview each design in both sizes and appearances, then open **Edit Widgets** on your Mac and add a small or medium **CodexLimits** widget.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/Themes-Dark.png">
+    <img src="Themes.png" width="820" alt="Themes settings with Classic, Segments and Ring widgets in medium and small sizes">
+  </picture>
+</p>
+
+Keep the app running to refresh usage. Widgets read the latest saved values and show countdowns between updates. WidgetKit decides when to reload the timeline.
+
+<a id="quick-start"></a>
+
+## 🚀 Build and run
+
+You’ll need a Mac with Xcode, an Apple Developer team for signing and a local Codex runtime. Install the ChatGPT desktop app with its bundled Codex executable or put Codex CLI in `/opt/homebrew/bin` or `/usr/local/bin`. CodexLimits also recognizes the older Codex desktop app. It doesn’t download a runtime.
+
+Download the [26.12.1 source](https://github.com/Anywhere-Music-Player/CodexLimits/releases/tag/26.12.1) or clone the repository.
 
 ```sh
 git clone https://github.com/Anywhere-Music-Player/CodexLimits.git
@@ -51,79 +155,40 @@ cd CodexLimits
 open CodexLimits.xcodeproj
 ```
 
-1. Select your Apple Developer team for the app and widget targets.
-2. Register and enable the App Group `group.com.buildsucceeded.codex-limits` for both targets.
-3. Select the **CodexLimits** scheme and your Mac as the destination, then build and run.
-4. Open **Settings → Account** from the menu bar and choose **Sign in with browser**.
-5. Choose your refresh interval and menu bar display. To use a widget, open macOS **Edit Widgets**, find **CodexLimits**, and add a small or medium widget.
+1. Select your team for the app and widget targets. Enable the same App Group, `group.com.buildsucceeded.codex-limits`, for both. Check the resolved macOS deployment target in Xcode.
+2. Choose the **CodexLimits** scheme and **My Mac**, then press **⌘R**.
+3. Open **Settings → Account → Sign in with browser**. Complete sign-in in your default browser, then check your limits in the menu bar.
+4. In **General**, choose a refresh interval of **1, 2, 3 or 5 minutes**. **Launch at login** starts enabled. If macOS requests approval, follow the shortcut to Login Items.
 
-For example, enable percentages and progress meters to keep remaining usage visible while you work, then choose a widget theme under **Settings → Themes**.
+<details>
+<summary>📦 Install a signed build in /Applications</summary>
 
-Once signing is configured, install and test the current checkout without opening Xcode:
+Once signing works, run [`Scripts/install-local.sh`](Scripts/install-local.sh) from the repository root with write access to `/Applications`. It builds and verifies the app and widget, quits the running copy, installs the new build and opens Settings. It saves the previous app under `~/Library/Application Support/CodexLimits/LocalBuildBackups` and restores it if launch verification fails.
 
-```sh
-Scripts/install-local.sh
-```
+</details>
 
-The script builds and signs both targets, verifies the bundle, quits the running CodexLimits app, backs up the previous `/Applications/CodexLimits.app` under `~/Library/Application Support/CodexLimits/LocalBuildBackups`, installs the new build, and opens Settings. It restores the previous app if launch verification fails. It requires write access to `/Applications` and access to your configured development signing certificate.
+## 🔐 Account and data
 
-The targets use Xcode's recommended macOS deployment target. Check the resolved deployment target in Xcode for the version you are building.
+- **Sign-in.** The official Codex app-server handles the browser callback and token refresh. A dedicated `CODEX_HOME` in the app’s sandbox (`Application Support/CodexLimits/BrowserAuth`) keeps this login separate from ChatGPT and Codex CLI. Never share `auth.json`.
+- **Usage.** [CodexAppServer.swift](CodexLimits/Usage/CodexAppServer.swift) calls `account/rateLimits/read` over local stdio. The optional `rateLimitResetCredits` field supplies the count and any available expiration details. Checking usage starts no agent turns or inference requests.
+- **Widgets.** The app saves `usage_snapshot.json` in the shared App Group. The widget can read usage and status without access to your credentials.
+- **Public reports.** [PublicResets.swift](CodexLimits/App/PublicResets.swift) checks the [Codex Resets status feed](https://codex-resets.com/api/v1/status) alongside usage refreshes without sending account data. Opening the submenu loads [recent reports](https://codex-resets.com/api/v1/resets?limit=10&order=desc) on demand and caches them in memory.
 
-## Development
+## 🛠️ Development
 
-| Directory | Purpose |
+The app lives in [CodexLimits](CodexLimits/), shared models and storage in [CodexLimitsShared](CodexLimitsShared/), and the WidgetKit extension in [CodexLimitsWidget](CodexLimitsWidget/).
+
+| Check | Run from the repository root |
 | --- | --- |
-| `CodexLimits/` | App entry point, menu bar, settings, browser login, and usage fetcher. |
-| `CodexLimitsShared/` | Shared models, snapshot storage, refresh settings, and widget presentation. |
-| `CodexLimitsWidget/` | WidgetKit extension. |
-| `Tests/` | Presentation and usage-model checks. |
+| Presentation, reset timing, usage models and widget themes | `Scripts/check-presentation.sh` |
+| Offline app-server protocol, sign-in and persistence | `Scripts/check-browser-auth.sh` |
+| Login item behavior without changing system settings | `Scripts/check-launch-at-login.sh` |
+| Interactive browser sign-in and persistence in a separate sandbox | `Scripts/try-browser-login.sh` |
 
-### Data flow
+Set `CODEX_LIMITS_RENDER_DIR` to an output directory for settings and widget previews or `CODEX_LIMITS_MENU_RENDER_DIR` for menu bar samples when running the presentation checks.
 
-The app uses the official Codex app-server over local stdio. **Sign in with browser** opens the OpenAI authorization page in your default browser, where you can use Apple or another supported sign-in method. The app-server handles the local OAuth callback, credential persistence, token refresh, and `account/rateLimits/read`. CodexLimits does not start agent turns or inference requests.
+Edit the [Icon Composer project](CodexLimits/codex-limits.icon/) to change the app icon. The [README image](Docs/Images/AppIcon.png) is the 256 × 256 PNG exported from the compiled macOS icon (`icon_128x128@2x.png` in the icon set).
 
-This integration requires an installed ChatGPT desktop app or Codex CLI. It discovers the ChatGPT-bundled executable, the older Codex app executable, or Codex CLI in `/opt/homebrew/bin` or `/usr/local/bin`. No runtime is downloaded automatically. The current integration was developed against `codex-cli 0.162.0-alpha.17.2`; other versions need compatibility verification before distribution. Packaging a pinned runtime remains a release decision.
+Read the [contributor notes](AGENTS.md) before making changes. For bug reports, include reproduction steps, your Xcode version and the system details available in **Settings → About**.
 
-Authentication is isolated in `CodexLimits/BrowserAuth` under the app's sandbox Application Support directory, using a dedicated `CODEX_HOME`. Codex manages its `auth.json`; the directory is private (0700), and the credential file is restricted to 0600 after login. Never share this file. Signing in here does not replace the ChatGPT desktop app's or CLI's existing account. The app needs outgoing network access and an incoming-network entitlement for the local login callback.
-
-Only the usage snapshot and status are shared with WidgetKit. The app saves `usage_snapshot.json` in the App Group container; the menu bar uses live app state. A successful new login clears cached usage before fetching the selected account's limits.
-
-Protocol reference: [Codex App Server](https://learn.chatgpt.com/docs/app-server). Authentication reference: [Codex authentication](https://learn.chatgpt.com/docs/auth).
-
-Run `Scripts/check-browser-auth.sh` for offline RPC, persistence, cancellation, timeout, URL-validation, and usage-mapping checks. `Scripts/try-browser-login.sh` runs an interactive sandboxed smoke test: complete sign-in in your browser, then it checks usage and restarts the service to check persistence. This probe uses its own sandbox container; it does not sign the production app in or alter its stored snapshot. No passwords or tokens are printed.
-
-Available usage limit resets come from `https://chatgpt.com/backend-api/wham/rate-limit-reset-credits` using the same account-scoped session. Expiration dates follow the system locale and local time zone, including daylight saving changes. General settings and menu tooltips show the full timestamp; menu rows use a compact date and time. Missing reset details are marked as unavailable, and known expired resets are excluded from the available count.
-
-The widget provides minute-spaced countdown entries for one hour between timeline reloads. WidgetKit controls actual delivery and may defer updates.
-
-### Presentation checks
-
-Run the checks on macOS with Xcode installed:
-
-```sh
-Scripts/check-presentation.sh
-```
-
-They cover account-scoped authentication, weekly-only parsing, menu-bar display modes, available reset counts and expiration dates, local time and daylight saving changes, snapshot compatibility, and saved themes.
-
-To also render native settings and widget states without opening the app or starting account requests:
-
-```sh
-CODEX_LIMITS_RENDER_DIR=/tmp/codexlimits-previews Scripts/check-presentation.sh
-```
-
-## Contributing
-
-Bug reports and focused pull requests are welcome. Include your macOS and Xcode versions, reproduction steps, and screenshots where helpful in an [issue](https://github.com/Anywhere-Music-Player/CodexLimits/issues).
-
-Read [the contributor notes](AGENTS.md) before making changes. Keep the app Codex-only, preserve the supported localizations, add new UI strings to every supported localization, and keep refresh choices limited to 1, 2, 3, and 5 minutes. Source code and documentation are maintained in English.
-
-## License
-
-CodexLimits is available under the [MIT License](LICENSE).
-
-### Launch at login
-
-**General → Launch at login** controls the native macOS login item through ServiceManagement. It is enabled on the first launch of this version; later changes in the app or System Settings are respected. If macOS requires approval, General provides a shortcut to Login Items. Registration errors are shown beside the setting.
-
-Run `Scripts/check-launch-at-login.sh` to verify the default, opt-out, approval, and error-handling behavior without changing system login items.
+Released under the [MIT License](LICENSE).

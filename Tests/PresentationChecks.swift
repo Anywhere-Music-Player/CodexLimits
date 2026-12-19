@@ -116,6 +116,7 @@ struct PresentationChecks {
         let shortExpiration = ResetExpiration.shortText(for: firstExpiration, locale: ukrainian, timeZone: kyiv)
         _ = NSApplication.shared
         let countdown = try PublicResetChecks.run()
+        try ResetExpiryChecks.run(upcoming: countdown)
         let resetsMenu = NSMenu()
         func updateResetsMenu(_ credits: UsageResetCredits?, _ status: UsageStatus = .ready,
                               at date: Date = beforeExpiration) {
@@ -131,13 +132,13 @@ struct PresentationChecks {
               && resetsMenu.items.allSatisfy { $0.submenu == nil },
               "Resets must form a top-level section with the count first and a divider before existing actions")
         check(resetsMenu.items.contains {
-            $0.title == shortExpiration && $0.title.contains("07:19") && $0.title.count < 30
+            $0.title.hasPrefix(shortExpiration + " · ") && $0.image != nil && $0.title.contains("07:19")
                 && $0.toolTip == localExpiration
         } && !resetsMenu.items.contains { $0.title == String(localized: "Expiration dates in your local time") },
-              "The menu must show compact local dates, retain full precision in tooltips, and omit the explanatory row")
+              "The expiring reset must keep its local date and full precision tooltip alongside the warning")
         updateResetsMenu(resets, at: firstExpiration)
         check(resetsMenu.items.first?.title.hasSuffix("4") == true
-              && !resetsMenu.items.contains { $0.title == shortExpiration },
+              && !resetsMenu.items.contains { $0.title.hasPrefix(shortExpiration) },
               "Reopening the menu after expiration must remove the expired reset and reduce the count")
         updateResetsMenu(resets, .signedOut)
         check(resetsMenu.items.filter { !$0.isSeparatorItem }.map(\.title)
@@ -154,7 +155,7 @@ struct PresentationChecks {
         check(resetsMenu.items.first?.title.hasSuffix("0") == true && resetsMenu.items.count == 2,
               "Zero resets must show only the count and section divider")
         updateResetsMenu(resets)
-        check(resetsMenu.items.contains { $0.title == shortExpiration },
+        check(resetsMenu.items.contains { $0.title.hasPrefix(shortExpiration) },
               "Reset details must reappear after an empty response")
         func title(_ windows: [UsageWindow], _ percentages: Bool, _ progress: Bool) -> NSAttributedString {
             MenuBarPresentation.title(windows: windows, showsPercentages: percentages,

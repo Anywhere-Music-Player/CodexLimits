@@ -25,7 +25,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             }
             .store(in: &cancellables)
 
-        publicResetMenu.$countdown
+        publicResetMenu.$countdown.combineLatest(state.resetExpiry.$warning)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 guard let self else { return }
@@ -75,7 +75,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         MenuBarPresentation.resetCreditsSection(
             resetCredits: state.snapshot?.resetCredits,
             usageStatus: state.usageStatus,
-            date: Date()
+            date: Date(),
+            showExpiryWarnings: state.resetExpiry.isEnabled
         ).forEach { menu.addItem($0) }
         menu.addItem(publicResetMenu.historyItem)
         menu.addItem(.separator())
@@ -120,7 +121,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private func updateTitle(_ snapshot: UsageSnapshot?, showsProgress: Bool? = nil) {
         guard let button = statusItem.button else { return }
         let countdown = publicResetMenu.countdown
-        button.toolTip = countdown?.detail ?? state.usageStatus.message
+        let expiry = state.resetExpiry.warning
+        let details = [expiry?.detail, countdown?.detail].compactMap { $0 }
+        let help = details + [state.usageStatus.message].compactMap { $0 }
+        button.toolTip = help.isEmpty ? nil : help.joined(separator: "\n")
         let progress = showsProgress ?? state.showsProgressInMenuBar
         guard state.showsPercentagesInMenuBar || progress, let snapshot else {
             showIcon(in: button)
@@ -161,26 +165,27 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             title: title, subtitle: updatedTitle,
             dimsTitle: state.usageStatus.needsAttention
         )
-        let image = countdown?.image(beside: usage, textSize: state.menuBarTextSize) ?? usage
+        let image = MenuBarPresentation.withResetNotices(beside: usage, upcoming: countdown,
+            expiring: expiry, textSize: state.menuBarTextSize) ?? usage
         button.image = image
         statusItem.length = image.size.width + 12
         let percentages = MenuBarPresentation.title(
             windows: windows, showsPercentages: true, showsProgress: false,
             textSize: state.menuBarTextSize
         ).string
-        let label = [countdown?.detail, percentages, updatedTitle.string].compactMap { $0 }.joined(separator: ", ")
+        let label = (details + [percentages, updatedTitle.string]).joined(separator: ", ")
         button.setAccessibilityLabel(label)
     }
 
     private func showIcon(in button: NSButton) {
-        if let countdown = publicResetMenu.countdown {
-            let image = countdown.image(beside: nil, textSize: state.menuBarTextSize)
+        if let image = MenuBarPresentation.withResetNotices(beside: nil, upcoming: publicResetMenu.countdown,
+            expiring: state.resetExpiry.warning, textSize: state.menuBarTextSize) {
             button.contentTintColor = nil
             button.imagePosition = .imageOnly
             button.imageScaling = .scaleNone
             button.image = image
             statusItem.length = image.size.width + 12
-            button.setAccessibilityLabel(countdown.detail)
+            button.setAccessibilityLabel(button.toolTip)
             return
         }
         button.setAccessibilityLabel(state.usageStatus.message ?? "CodexLimits")
@@ -225,6 +230,46 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
 // Shared with the settings preview so its spacing matches the status item.
 enum MenuBarPresentation {
+    // Render all notices into the same status item as the two usage windows.
+    static func withResetNotices(beside usage: NSImage?, upcoming: PublicResetCountdown?,
+                                 expiring: ResetExpiry?, textSize: MenuBarTextSize) -> NSImage? {
+        let right = upcoming?.image(beside: usage, textSize: textSize) ?? usage
+        guard let expiring else { return right }
+        let amber = NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                ? .systemOrange
+                : NSColor(srgbRed: 0.70, green: 0.30, blue: 0, alpha: 1)
+        }
+        return notice(title: expiring.title, subtitle: expiring.subtitle, color: amber,
+                      beside: right, textSize: textSize)
+    }
+
+    static func notice(title: String, subtitle: String, color: NSColor,
+                       beside usage: NSImage?, textSize: MenuBarTextSize) -> NSImage {
+        let headline = NSAttributedString(string: title, attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: CGFloat(textSize.pointSize), weight: .semibold),
+            .foregroundColor: color
+        ])
+        let date = NSAttributedString(string: subtitle, attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .medium),
+            .foregroundColor: NSColor.labelColor
+        ])
+        // Use the space between the rows to enlarge the date without moving the usage block.
+        let reset = MenuBarPresentation.statusImage(title: headline, subtitle: date, dimsTitle: false,
+                                                     titleOffset: 10)
+        guard let usage else { return reset }
+        let gap: CGFloat = 10
+        let size = NSSize(width: reset.size.width + gap + usage.size.width,
+                          height: max(reset.size.height, usage.size.height))
+        return NSImage(size: size, flipped: false) { _ in
+            reset.draw(at: NSPoint(x: 0, y: floor((size.height - reset.size.height) / 2)),
+                       from: .zero, operation: .sourceOver, fraction: 1)
+            usage.draw(at: NSPoint(x: reset.size.width + gap, y: floor((size.height - usage.size.height) / 2)),
+                       from: .zero, operation: .sourceOver, fraction: 1)
+            return true
+        }
+    }
+
     static func statusImage(
         title: NSAttributedString,
         subtitle: NSAttributedString,
@@ -260,6 +305,7 @@ enum MenuBarPresentation {
         resetCredits: UsageResetCredits?,
         usageStatus: UsageStatus,
         date: Date,
+        showExpiryWarnings: Bool = true,
         locale: Locale = .autoupdatingCurrent,
         timeZone: TimeZone = .autoupdatingCurrent
     ) -> [NSMenuItem] {
@@ -268,10 +314,13 @@ enum MenuBarPresentation {
         item.isEnabled = false
         var items = [item]
 
-        func addDetail(_ title: String, toolTip: String? = nil) {
+        func addDetail(_ title: String, toolTip: String? = nil, expiring: Bool = false) {
             let detail = NSMenuItem(title: title, action: nil, keyEquivalent: "")
             detail.isEnabled = false
             detail.toolTip = toolTip
+            if expiring {
+                detail.image = NSImage(systemSymbolName: "hourglass", accessibilityDescription: nil)
+            }
             items.append(detail)
         }
 
@@ -297,10 +346,14 @@ enum MenuBarPresentation {
         let credits = resetCredits.availableCredits(at: date)
         for credit in credits {
             if let expiresAt = credit.expiresAt {
-                addDetail(
-                    ResetExpiration.shortText(for: expiresAt, locale: locale, timeZone: timeZone),
-                    toolTip: ResetExpiration.text(for: expiresAt, locale: locale, timeZone: timeZone)
-                )
+                let local = ResetExpiration.shortText(for: expiresAt, locale: locale, timeZone: timeZone)
+                let full = ResetExpiration.text(for: expiresAt, locale: locale, timeZone: timeZone)
+                if showExpiryWarnings, count > 0,
+                   let warning = ResetExpiry(expiresAt: expiresAt, now: date, locale: locale, timeZone: timeZone) {
+                    addDetail("\(local) · \(warning.title)", toolTip: full, expiring: true)
+                } else {
+                    addDetail(local, toolTip: full)
+                }
             } else {
                 addDetail(String(localized: "Expiration not provided"))
             }

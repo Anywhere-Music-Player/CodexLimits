@@ -24,6 +24,7 @@ xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -module-cache-path "${SWIFT_
   CodexLimits/App/AppState.swift \
   CodexLimits/App/PublicResets.swift \
   CodexLimits/App/PublicResetMenu.swift \
+  CodexLimits/App/ResetExpiryReminder.swift \
   CodexLimits/App/AboutView.swift \
   CodexLimits/App/LaunchAtLogin.swift \
   CodexLimits/App/MenuBarController.swift \
@@ -31,5 +32,5 @@ xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -module-cache-path "${SWIFT_
   CodexLimits/App/SettingsWindowController.swift \
   CodexLimits/Usage/CodexUsageFetcher.swift \
   CodexLimits/Usage/CodexAppServer.swift \
-  Tests/PublicResetChecks.swift Tests/PresentationChecks.swift -o "$bundle/Contents/MacOS/checks"
+  Tests/PublicResetChecks.swift Tests/ResetExpiryChecks.swift Tests/PresentationChecks.swift -o "$bundle/Contents/MacOS/checks"
 "$bundle/Contents/MacOS/checks"

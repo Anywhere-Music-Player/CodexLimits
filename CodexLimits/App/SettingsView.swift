@@ -185,7 +185,8 @@ struct SettingsView: View {
                 if state.isMenuBarItemVisible {
                     let hasUsage = (state.snapshot?.primaryWindow != nil || state.snapshot?.secondaryWindow != nil)
                         && (state.showsPercentagesInMenuBar || state.showsProgressInMenuBar)
-                    UpcomingResetPreview(menu: state.publicResetMenu, textSize: state.menuBarTextSize, hasUsage: hasUsage)
+                    ResetNoticesPreview(menu: state.publicResetMenu, expiry: state.resetExpiry,
+                                        textSize: state.menuBarTextSize, hasUsage: hasUsage)
                     if hasUsage, let snapshot = state.snapshot {
                         VStack(spacing: 1) {
                             MenuBarLabelPreview(title: MenuBarPresentation.title(
@@ -366,6 +367,7 @@ struct SettingsView: View {
                         set: { state.updateShowsProgressInMenuBar($0) }
                     ))
                     UpcomingResetToggle(menu: state.publicResetMenu)
+                    ExpiringResetToggle(reminder: state.resetExpiry)
                 }
 
                 Divider()
@@ -923,15 +925,26 @@ private struct UpcomingResetToggle: View {
     }
 }
 
-private struct UpcomingResetPreview: View {
+private struct ExpiringResetToggle: View {
+    @ObservedObject var reminder: ResetExpiryReminder
+
+    var body: some View {
+        SettingsView.settingsToggle("Show resets expiring within 24 hours", isOn: $reminder.isEnabled)
+    }
+}
+
+private struct ResetNoticesPreview: View {
     @ObservedObject var menu: PublicResetMenu
+    @ObservedObject var expiry: ResetExpiryReminder
     let textSize: MenuBarTextSize
     let hasUsage: Bool
 
     var body: some View {
-        if let countdown = menu.countdown {
-            Image(nsImage: countdown.image(beside: nil, textSize: textSize))
-                .accessibilityLabel(countdown.detail)
+        if let image = MenuBarPresentation.withResetNotices(beside: nil, upcoming: menu.countdown,
+                                                           expiring: expiry.warning, textSize: textSize) {
+            Image(nsImage: image)
+                .accessibilityLabel([expiry.warning?.detail, menu.countdown?.detail]
+                    .compactMap { $0 }.joined(separator: ", "))
         } else if !hasUsage {
             Image("MenuBarIcon").renderingMode(.template)
         }

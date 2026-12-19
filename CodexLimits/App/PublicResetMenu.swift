@@ -173,29 +173,8 @@ struct PublicResetCountdown {
         detail = "\(String(localized: "Scheduled reset")) · \(schedule) · \(timeLeft)"
     }
 
-    // Render into the existing status item so macOS cannot separate the two blocks.
     func image(beside usage: NSImage?, textSize: MenuBarTextSize) -> NSImage {
-        let headline = NSAttributedString(string: title, attributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: CGFloat(textSize.pointSize), weight: .semibold),
-            .foregroundColor: NSColor.systemRed
-        ])
-        let date = NSAttributedString(string: subtitle, attributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .medium),
-            .foregroundColor: NSColor.labelColor
-        ])
-        // Use the space between the rows to enlarge the date without moving the usage block.
-        let reset = MenuBarPresentation.statusImage(title: headline, subtitle: date, dimsTitle: false,
-                                                     titleOffset: 10)
-        guard let usage else { return reset }
-        let gap: CGFloat = 10
-        let size = NSSize(width: reset.size.width + gap + usage.size.width,
-                          height: max(reset.size.height, usage.size.height))
-        return NSImage(size: size, flipped: false) { _ in
-            reset.draw(at: NSPoint(x: 0, y: floor((size.height - reset.size.height) / 2)),
-                       from: .zero, operation: .sourceOver, fraction: 1)
-            usage.draw(at: NSPoint(x: reset.size.width + gap, y: floor((size.height - usage.size.height) / 2)),
-                       from: .zero, operation: .sourceOver, fraction: 1)
-            return true
-        }
+        MenuBarPresentation.notice(title: title, subtitle: subtitle, color: .systemRed,
+                                   beside: usage, textSize: textSize)
     }
 }

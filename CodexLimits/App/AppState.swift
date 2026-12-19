@@ -8,8 +8,14 @@ final class AppState: NSObject, ObservableObject {
     static let shared = AppState()
     private static let loginStateKey = "CodexLimits.isLoggedIn"
 
-    @Published private(set) var snapshot: UsageSnapshot?
-    @Published private(set) var usageStatus: UsageStatus
+    @Published private(set) var snapshot: UsageSnapshot? {
+        didSet { resetExpiry.update(snapshot?.resetCredits, status: usageStatus) }
+    }
+    @Published private(set) var usageStatus: UsageStatus {
+        didSet {
+            if oldValue != usageStatus { resetExpiry.update(snapshot?.resetCredits, status: usageStatus) }
+        }
+    }
     @Published private(set) var statusMessage: String
     @Published private(set) var isRefreshing = false
     @Published private(set) var isLoggedIn = false
@@ -22,6 +28,7 @@ final class AppState: NSObject, ObservableObject {
     @Published private(set) var widgetLayoutStyle: WidgetLayoutStyle
 
     private let publicResets = PublicResets()
+    let resetExpiry = ResetExpiryReminder(defaults: AppGroupDefaults.shared)
     lazy var publicResetMenu = PublicResetMenu(resets: publicResets, defaults: AppGroupDefaults.shared)
     private let browserService = CodexAppServer()
     private var loginTask: Task<Void, Never>?
@@ -47,6 +54,7 @@ final class AppState: NSObject, ObservableObject {
         self.menuBarTextSize = MenuBarSettings.textSize
         self.widgetLayoutStyle = WidgetLayoutStyleSettings.current
         super.init()
+        resetExpiry.update(snapshot?.resetCredits, status: usageStatus)
 
         guard startsServices else { return }
         UsageStatusStore.save(usageStatus)
