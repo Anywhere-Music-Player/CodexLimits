@@ -82,6 +82,17 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .about: String(localized: "About")
         }
     }
+    var tint: Color {
+        switch self {
+        case .general: .indigo
+        case .menuBar: .blue
+        case .themes: .purple
+        case .colors: .pink
+        case .account: .green
+        case .about: .teal
+        }
+    }
+
     var symbol: String {
         switch self {
         case .general: "gearshape"
@@ -106,10 +117,17 @@ struct SettingsView: View {
     var body: some View {
         NavigationSplitView {
             List(SettingsSection.allCases, selection: $selectedSection) { section in
-                Label(section.title, systemImage: section.symbol)
-                    .foregroundStyle(selectedSection == section ? Color.white : Color.primary)
-                    .listItemTint(selectedSection == section ? .white : .secondary)
-                    .tag(section)
+                Label {
+                    Text(section.title)
+                        .foregroundStyle(selectedSection == section || colorScheme == .dark ? Color.white : .primary)
+                } icon: {
+                    Image(systemName: section.symbol)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 22, height: 22)
+                        .background(section.tint.gradient, in: RoundedRectangle(cornerRadius: 6))
+                }
+                .tag(section)
             }
             .listStyle(.sidebar)
             .navigationTitle("CodexLimits")
@@ -281,7 +299,7 @@ struct SettingsView: View {
             sectionHeader(
                 title: "Automatic refresh",
                 subtitle: "Keep the menu bar and widgets current",
-                symbol: "clock.arrow.circlepath"
+                symbol: "clock.arrow.circlepath", tint: .orange
             )
 
             HStack {
@@ -323,7 +341,7 @@ struct SettingsView: View {
                 sectionHeader(
                     title: "Menu bar",
                     subtitle: "Choose what stays visible at a glance",
-                    symbol: "menubar.rectangle"
+                    symbol: "menubar.rectangle", tint: SettingsSection.menuBar.tint
                 )
                 Spacer()
                 Toggle("Menu bar", isOn: Binding(
@@ -434,7 +452,7 @@ struct SettingsView: View {
             sectionHeader(
                 title: "Usage colors",
                 subtitle: "Customize both appearances and tune every color together",
-                symbol: "paintpalette"
+                symbol: "paintpalette", tint: SettingsSection.colors.tint
             )
 
             HStack(alignment: .top, spacing: 12) {
@@ -781,15 +799,15 @@ struct SettingsView: View {
         .dashboardPanel()
     }
 
-    private func sectionHeader(title: String, subtitle: String, symbol: String) -> some View {
+    private func sectionHeader(title: String, subtitle: String, symbol: String, tint: Color) -> some View {
         HStack(spacing: 11) {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(DashboardTheme.accent)
+                .foregroundStyle(tint)
                 .frame(width: 28, height: 28)
                 .background(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(DashboardTheme.accent.opacity(0.12))
+                        .fill(tint.opacity(0.12))
                 )
 
             VStack(alignment: .leading, spacing: 2) {
