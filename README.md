@@ -4,14 +4,57 @@
 <h1 align="center">📊 CodexLimits</h1>
 <p align="center">
   <strong>How much Codex usage do you have left?</strong><br>
-  See your 5-hour and weekly limits in the macOS menu bar or on your desktop.
+  Track your 5-hour and weekly limits on Mac. Set a daily budget and see how much you can use before your weekly reset.
 </p>
 <p align="center">
   <a href="#quick-start">Build &amp; run</a> ·
-  <a href="https://github.com/Anywhere-Music-Player/CodexLimits/releases/tag/26.12.1">Release 26.12.1</a> ·
+  <a href="https://github.com/Anywhere-Music-Player/CodexLimits/releases/tag/26.12.2">Release 26.12.2</a> ·
   <a href="https://github.com/Anywhere-Music-Player/CodexLimits/issues">Report an issue</a> ·
   <a href="LICENSE">MIT license</a>
 </p>
+
+## 📊 Will your weekly limit last?
+
+Open the menu and drag the **Daily budget** slider to choose how much of your weekly allowance to use each day. The default is **13%**. You can choose **1% to 100%** in one-point steps. The blue meter fills as you work. The number keeps climbing even if you go over budget.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BudgetOnTrack-Dark.png">
+    <img src="Docs/Images/BudgetOnTrack-Light.png" width="352" alt="On track with 53% left. The plan needs 45%, leaving 8 percentage points to spare.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BudgetShortfall-Dark.png">
+    <img src="Docs/Images/BudgetShortfall-Light.png" width="352" alt="With 33% left, the plan falls short by 12 percentage points. The recommended daily share is 10%.">
+  </picture>
+</p>
+
+<p align="center"><sub>Native menu bar and budget views with sample data. Both examples show noon on Thursday with a reset at midnight on Monday.</sub></p>
+
+Both examples show **7% of 13%** used today. That leaves **6 percentage points** in today’s plan. Three more days at 13% bring the total needed to **45%**. How much you can afford to use depends on what’s left for the week.
+
+| Weekly allowance left | Plan at 13% per day | Even daily share | More today |
+| --- | --- | --- | --- |
+| 53% | 8 points to spare | 15% | 8% |
+| 33% | 12 points short | 10% | 3% |
+
+**More today** estimates how much you can still use if you spread the allowance evenly through your account’s next weekly reset. It accounts for partial days and leaves your chosen target unchanged. **At average pace** projects when the weekly allowance would run out if usage continues at the average rate for this cycle.
+
+The chart follows your local calendar day. The blue line shows the share of today’s budget remaining. The dashed line shows an even pace to midnight. **Current pace** uses up to the last hour of observations, measured in percentage points of the weekly allowance per hour.
+
+If tracking starts after midnight, **Since** shows when measurements began. **≤** marks an upper bound because earlier spending may be missing. Daily forecasts that need a full baseline stay blank. The weekly estimate uses the time and allowance left from now until reset.
+
+## ⏱️ Your limits at a glance
+
+With the daily budget hidden, **86%** of the 5-hour allowance and **54%** of the weekly allowance remain. The timestamp tells you when CodexLimits last updated the numbers. If your account has only a weekly limit, you’ll see a single value.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/MenuBar-Dark.png">
+    <img src="Docs/Images/MenuBar-Light.png" width="820" alt="Compact meters and remaining percentages with the last update time below">
+  </picture>
+</p>
+
+### 🌐 Global resets
 
 <p align="center">
   <picture>
@@ -22,18 +65,7 @@
 
 <p align="center"><sub>Demo · 19 December 2026, 15:20 in Kyiv. Native app views use sample data. The macOS menu layout and wallpaper are simulated.</sub></p>
 
-## ⏱️ Your limits at a glance
-
-Here, **86%** of the 5-hour allowance and **54%** of the weekly allowance remain. The timestamp tells you when CodexLimits last updated the numbers. If your account has only a weekly limit, you’ll see a single value.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/MenuBar-Dark.png">
-    <img src="Docs/Images/MenuBar-Light.png" width="820" alt="Compact meters and remaining percentages with the last update time below">
-  </picture>
-</p>
-
-When [Codex Resets](https://codex-resets.com/) reports a scheduled global reset, a red countdown appears next to your limits. The second line shows the deadline in your time zone. The reset may happen earlier.
+When [Codex Resets](https://codex-resets.com/) reports a scheduled global reset, a red countdown appears next to your limits. The second line shows the deadline in your time zone. If CodexLimits observes an early refill, it clears the countdown even if the public announcement is still visible.
 
 <p align="center">
   <picture>
@@ -60,7 +92,7 @@ Open the menu to see how many resets you have available and when they expire. **
 
 </details>
 
-> **New in 26.12.1** · An orange reminder highlights the next reset credit to expire. Hourglasses mark every credit expiring within 24 hours.
+An orange reminder highlights the next reset credit to expire. Hourglasses mark every credit expiring within 24 hours.
 
 <p align="center">
   <picture>
@@ -107,10 +139,11 @@ In **Settings → Menu bar**, choose percentages, progress meters or both. Try d
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/MenuBarSettings-Dark.png">
-    <img src="Docs/Images/MenuBarSettings-Light.png" width="820" alt="Menu bar settings with a live preview, display options, two reminder switches and three text sizes">
+    <img src="Docs/Images/MenuBarSettings-Light.png" width="820" alt="Menu bar settings with a live preview, a 13% daily budget, reset reminders and text size controls">
   </picture>
 </p>
 
+- **Show daily budget** is on by default. The stepper here and the menu slider share the same target.
 - **Show upcoming reset** controls the red countdown and the announcement in the submenu. The history stays available either way.
 - **Show resets expiring within 24 hours** controls the orange reminder independently. Both switches are on by default.
 
@@ -145,9 +178,9 @@ Keep the app running to refresh usage. Widgets read the latest saved values and 
 
 ## 🚀 Build and run
 
-You’ll need a Mac with Xcode, an Apple Developer team for signing and a local Codex runtime. Install the ChatGPT desktop app with its bundled Codex executable or put Codex CLI in `/opt/homebrew/bin` or `/usr/local/bin`. CodexLimits also recognizes the older Codex desktop app. It doesn’t download a runtime.
+You’ll need a Mac with Xcode that supports the JSON project format (tested with Xcode 27.3), an Apple Developer team for signing and a local Codex runtime. Install the ChatGPT desktop app with its bundled Codex executable or put Codex CLI in `/opt/homebrew/bin` or `/usr/local/bin`. CodexLimits also recognizes the older Codex desktop app. It doesn’t download a runtime.
 
-Download the [26.12.1 source](https://github.com/Anywhere-Music-Player/CodexLimits/releases/tag/26.12.1) or clone the repository.
+Download the [26.12.2 source](https://github.com/Anywhere-Music-Player/CodexLimits/releases/tag/26.12.2) or clone the repository.
 
 ```sh
 git clone https://github.com/Anywhere-Music-Player/CodexLimits.git
@@ -171,6 +204,7 @@ Once signing works, run [`Scripts/install-local.sh`](Scripts/install-local.sh) f
 
 - **Sign-in.** The official Codex app-server handles the browser callback and token refresh. A dedicated `CODEX_HOME` in the app’s sandbox (`Application Support/CodexLimits/BrowserAuth`) keeps this login separate from ChatGPT and Codex CLI. Never share `auth.json`.
 - **Usage.** [CodexAppServer.swift](CodexLimits/Usage/CodexAppServer.swift) calls `account/rateLimits/read` over local stdio. The optional `rateLimitResetCredits` field supplies the count and any available expiration details. Checking usage starts no agent turns or inference requests.
+- **Daily budget.** While tracking is enabled, the app stores weekly usage readings and reset times locally. Each new reading removes samples older than 50 hours. Signing in again clears this history.
 - **Widgets.** The app saves `usage_snapshot.json` in the shared App Group. The widget can read usage and status without access to your credentials.
 - **Public reports.** [PublicResets.swift](CodexLimits/App/PublicResets.swift) checks the [Codex Resets status feed](https://codex-resets.com/api/v1/status) alongside usage refreshes without sending account data. Opening the submenu loads [recent reports](https://codex-resets.com/api/v1/resets?limit=10&order=desc) on demand and caches them in memory.
 
@@ -180,7 +214,7 @@ The app lives in [CodexLimits](CodexLimits/), shared models and storage in [Code
 
 | Check | Run from the repository root |
 | --- | --- |
-| Presentation, reset timing, usage models and widget themes | `Scripts/check-presentation.sh` |
+| Daily budgets, weekly forecasts, menu controls, resets and widgets | `Scripts/check-presentation.sh` |
 | Offline app-server protocol, sign-in and persistence | `Scripts/check-browser-auth.sh` |
 | Login item behavior without changing system settings | `Scripts/check-launch-at-login.sh` |
 | Interactive browser sign-in and persistence in a separate sandbox | `Scripts/try-browser-login.sh` |

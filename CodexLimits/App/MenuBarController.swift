@@ -33,7 +33,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             }
             .store(in: &cancellables)
 
-        state.$usageStatus
+        state.$usageStatus.combineLatest(state.$dailySettings)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 guard let self else { return }
@@ -65,6 +65,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func configureMenu() {
         let menu = NSMenu()
+        // The interactive budget view has no menu action. AppKit would disable it during validation.
+        menu.autoenablesItems = false
         menu.delegate = self
         populateMenu(menu)
         statusItem.menu = menu
@@ -72,6 +74,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func populateMenu(_ menu: NSMenu) {
         menu.removeAllItems()
+        if let daily = state.dailyBudget {
+            menu.addItem(DailyBudgetMenu(state: state, initial: daily).menuItem())
+            menu.addItem(.separator())
+        }
         MenuBarPresentation.resetCreditsSection(
             resetCredits: state.snapshot?.resetCredits,
             usageStatus: state.usageStatus,
@@ -122,7 +128,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         guard let button = statusItem.button else { return }
         let countdown = publicResetMenu.countdown
         let expiry = state.resetExpiry.warning
-        let details = [expiry?.detail, countdown?.detail].compactMap { $0 }
+        let daily = state.dailyBudget
+        let details = [expiry?.detail, countdown?.detail, daily?.accessibilityLabel].compactMap { $0 }
         let help = details + [state.usageStatus.message].compactMap { $0 }
         button.toolTip = help.isEmpty ? nil : help.joined(separator: "\n")
         let progress = showsProgress ?? state.showsProgressInMenuBar
@@ -152,7 +159,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let updatedLabel = String(localized: "usage.updated")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let updatedTime = snapshot.fetchedAt.formatted(date: .omitted, time: .shortened)
-        var attributes = updatedAtAttributes()
+        var attributes = MenuBarPresentation.captionAttributes()
         if state.usageStatus.needsAttention {
             attributes[.foregroundColor] = NSColor.systemRed
         }
@@ -161,10 +168,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                 ?? "\(updatedLabel) \(updatedTime)",
             attributes: attributes
         )
-        let usage = MenuBarPresentation.statusImage(
+        let base = MenuBarPresentation.statusImage(
             title: title, subtitle: updatedTitle,
             dimsTitle: state.usageStatus.needsAttention
         )
+        let usage = daily?.statusImage(beside: base, textSize: state.menuBarTextSize) ?? base
         let image = MenuBarPresentation.withResetNotices(beside: usage, upcoming: countdown,
             expiring: expiry, textSize: state.menuBarTextSize) ?? usage
         button.image = image
@@ -178,7 +186,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     private func showIcon(in button: NSButton) {
-        if let image = MenuBarPresentation.withResetNotices(beside: nil, upcoming: publicResetMenu.countdown,
+        let daily = state.dailyBudget?.statusImage(beside: nil, textSize: state.menuBarTextSize)
+        if let image = MenuBarPresentation.withResetNotices(beside: daily, upcoming: publicResetMenu.countdown,
             expiring: state.resetExpiry.warning, textSize: state.menuBarTextSize) {
             button.contentTintColor = nil
             button.imagePosition = .imageOnly
@@ -206,13 +215,6 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         button.imagePosition = .imageOnly
         button.title = ""
         button.attributedTitle = NSAttributedString(string: "")
-    }
-
-    private func updatedAtAttributes() -> [NSAttributedString.Key: Any] {
-        [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 7, weight: .regular),
-            .foregroundColor: NSColor.secondaryLabelColor
-        ]
     }
 
     @objc private func openSettings() {
@@ -364,6 +366,37 @@ enum MenuBarPresentation {
         return items + [.separator()]
     }
 
+    static func captionAttributes(color: NSColor = .secondaryLabelColor) -> [NSAttributedString.Key: Any] {
+        [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 7, weight: .regular),
+            .foregroundColor: color
+        ]
+    }
+
+    static func meter(width: CGFloat, fraction: CGFloat, color: NSColor, font: NSFont) -> NSAttributedString {
+        let attachment = NSTextAttachment()
+        attachment.image = NSImage(size: NSSize(width: width, height: 5), flipped: false) { rect in
+            NSColor.labelColor.withAlphaComponent(0.18).setFill()
+            let track = NSBezierPath(roundedRect: rect, xRadius: 2.5, yRadius: 2.5)
+            track.fill()
+            if fraction > 0 {
+                NSGraphicsContext.saveGraphicsState()
+                track.addClip()
+                color.setFill()
+                NSBezierPath(rect: NSRect(
+                    x: rect.minX, y: rect.minY,
+                    width: rect.width * fraction, height: rect.height
+                )).fill()
+                NSGraphicsContext.restoreGraphicsState()
+            }
+            return true
+        }
+        attachment.bounds = NSRect(x: 0, y: (font.capHeight - 5) / 2, width: width, height: 5)
+        let meter = NSMutableAttributedString(attachment: attachment)
+        meter.addAttribute(.font, value: font, range: NSRange(location: 0, length: meter.length))
+        return meter
+    }
+
     static func title(
         windows: [UsageWindow],
         showsPercentages: Bool,
@@ -382,28 +415,8 @@ enum MenuBarPresentation {
             let color = metricColor(window.remainingPercent)
             if showsProgress {
                 let width: CGFloat = windows.count == 1 ? 32 : 16
-                let attachment = NSTextAttachment()
-                attachment.image = NSImage(size: NSSize(width: width, height: 5), flipped: false) { rect in
-                    NSColor.labelColor.withAlphaComponent(0.18).setFill()
-                    let track = NSBezierPath(roundedRect: rect, xRadius: 2.5, yRadius: 2.5)
-                    track.fill()
-                    let fraction = CGFloat(window.remainingPercent / 100)
-                    if fraction > 0 {
-                        NSGraphicsContext.saveGraphicsState()
-                        track.addClip()
-                        color.setFill()
-                        NSBezierPath(rect: NSRect(
-                            x: rect.minX, y: rect.minY,
-                            width: rect.width * fraction, height: rect.height
-                        )).fill()
-                        NSGraphicsContext.restoreGraphicsState()
-                    }
-                    return true
-                }
-                attachment.bounds = NSRect(x: 0, y: (font.capHeight - 5) / 2, width: width, height: 5)
-                let meter = NSMutableAttributedString(attachment: attachment)
-                meter.addAttribute(.font, value: font, range: NSRange(location: 0, length: meter.length))
-                title.append(meter)
+                title.append(meter(width: width, fraction: window.remainingPercent / 100,
+                                   color: color, font: font))
             }
             if showsPercentages {
                 let prefix = showsProgress ? " " : ""

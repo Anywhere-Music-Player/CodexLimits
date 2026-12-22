@@ -115,6 +115,7 @@ struct PresentationChecks {
                 .contains("04:19:06"), "Expiration formatting must use the selected time zone")
         let shortExpiration = ResetExpiration.shortText(for: firstExpiration, locale: ukrainian, timeZone: kyiv)
         _ = NSApplication.shared
+        try DailyBudgetChecks.run()
         let countdown = try PublicResetChecks.run()
         try ResetExpiryChecks.run(upcoming: countdown)
         let resetsMenu = NSMenu()

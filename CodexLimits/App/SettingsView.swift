@@ -188,16 +188,20 @@ struct SettingsView: View {
                     ResetNoticesPreview(menu: state.publicResetMenu, expiry: state.resetExpiry,
                                         textSize: state.menuBarTextSize, hasUsage: hasUsage)
                     if hasUsage, let snapshot = state.snapshot {
-                        VStack(spacing: 1) {
-                            MenuBarLabelPreview(title: MenuBarPresentation.title(
-                                windows: [snapshot.primaryWindow, snapshot.secondaryWindow].compactMap { $0 },
-                                showsPercentages: state.showsPercentagesInMenuBar,
-                                showsProgress: state.showsProgressInMenuBar,
-                                textSize: state.menuBarTextSize
-                            ))
-                            Text("\(String(localized: "usage.updated").trimmingCharacters(in: .whitespacesAndNewlines)) \(snapshot.fetchedAt.formatted(date: .omitted, time: .shortened))")
-                                .font(.system(size: 7)).foregroundStyle(.secondary)
-                        }
+                        let title = MenuBarPresentation.title(
+                            windows: [snapshot.primaryWindow, snapshot.secondaryWindow].compactMap { $0 },
+                            showsPercentages: state.showsPercentagesInMenuBar,
+                            showsProgress: state.showsProgressInMenuBar,
+                            textSize: state.menuBarTextSize
+                        )
+                        let updated = String(localized: "usage.updated").trimmingCharacters(in: .whitespacesAndNewlines)
+                        let time = snapshot.fetchedAt.formatted(date: .omitted, time: .shortened)
+                        let caption = NSAttributedString(string: "\(updated) \(time)",
+                                                         attributes: MenuBarPresentation.captionAttributes())
+                        Image(nsImage: MenuBarPresentation.statusImage(title: title, subtitle: caption, dimsTitle: false))
+                    }
+                    if let daily = state.dailyBudget {
+                        Image(nsImage: daily.statusImage(beside: nil, textSize: state.menuBarTextSize))
                     }
                 }
                 Spacer()
@@ -366,6 +370,17 @@ struct SettingsView: View {
                         get: { state.showsProgressInMenuBar },
                         set: { state.updateShowsProgressInMenuBar($0) }
                     ))
+                    Self.settingsToggle("Show daily budget", isOn: $state.dailySettings.enabled)
+                    if state.dailySettings.enabled {
+                        HStack(spacing: 8) {
+                            Text("Daily budget")
+                            Text((Double(state.dailySettings.percent) / 100).formatted(.percent))
+                                .monospacedDigit().fontWeight(.semibold)
+                            Stepper("Daily budget", value: $state.dailySettings.percent, in: DailyBudgetSettings.range)
+                                .labelsHidden().fixedSize()
+                            Spacer()
+                        }
+                    }
                     UpcomingResetToggle(menu: state.publicResetMenu)
                     ExpiringResetToggle(reminder: state.resetExpiry)
                 }
@@ -948,23 +963,5 @@ private struct ResetNoticesPreview: View {
         } else if !hasUsage {
             Image("MenuBarIcon").renderingMode(.template)
         }
-    }
-}
-
-private struct MenuBarLabelPreview: NSViewRepresentable {
-    let title: NSAttributedString
-
-    func makeNSView(context: Context) -> NSTextField {
-        let label = NSTextField(labelWithAttributedString: title)
-        label.alignment = .center
-        return label
-    }
-
-    func updateNSView(_ nsView: NSTextField, context: Context) {
-        nsView.attributedStringValue = title
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextField, context: Context) -> CGSize? {
-        nsView.intrinsicContentSize
     }
 }

@@ -10,6 +10,7 @@ final class AppState: NSObject, ObservableObject {
 
     @Published private(set) var snapshot: UsageSnapshot? {
         didSet {
+            if let snapshot { dailyHistory.record(snapshot) } else { dailyHistory.clear() }
             publicResets.observe(snapshot, previous: oldValue)
             resetExpiry.update(snapshot?.resetCredits, status: usageStatus)
         }
@@ -30,6 +31,22 @@ final class AppState: NSObject, ObservableObject {
     @Published private(set) var menuBarTextSize: MenuBarTextSize
     @Published private(set) var widgetLayoutStyle: WidgetLayoutStyle
 
+    private let dailyHistory = DailyHistory()
+    @Published var dailySettings: DailyBudgetSettings {
+        didSet {
+            dailyHistory.settings = dailySettings
+            if dailySettings.enabled, let snapshot, usageStatus == .ready {
+                dailyHistory.record(snapshot)
+            }
+        }
+    }
+
+    var dailyBudget: DailyBudget? {
+        guard usageStatus == .ready, let window = snapshot?.secondaryWindow,
+              abs(window.limitWindowSeconds - 604800) <= 1 else { return nil }
+        return dailyHistory.budget(at: Date(), lastRefill: publicResets.lastRefill)
+    }
+
     private let publicResets = PublicResets()
     let resetExpiry = ResetExpiryReminder(defaults: AppGroupDefaults.shared)
     lazy var publicResetMenu = PublicResetMenu(resets: publicResets, defaults: AppGroupDefaults.shared)
@@ -41,6 +58,7 @@ final class AppState: NSObject, ObservableObject {
 
     init(startsServices: Bool = true) {
         let storedSnapshot = UsageSnapshotStore.load()
+        dailySettings = dailyHistory.settings
         self.snapshot = storedSnapshot
         let loggedIn = (UserDefaults.standard.object(forKey: Self.loginStateKey) as? Bool)
             ?? (storedSnapshot != nil)
@@ -60,6 +78,7 @@ final class AppState: NSObject, ObservableObject {
         resetExpiry.update(snapshot?.resetCredits, status: usageStatus)
 
         guard startsServices else { return }
+        if let storedSnapshot, usageStatus == .ready { dailyHistory.record(storedSnapshot) }
         if let storedSnapshot { publicResets.observe(storedSnapshot, previous: nil) }
         UsageStatusStore.save(usageStatus)
         NSWorkspace.shared.notificationCenter.addObserver(

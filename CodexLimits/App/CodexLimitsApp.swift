@@ -10,7 +10,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         LaunchAtLogin.shared.enableByDefaultIfNeeded()
-        menuBarController = MenuBarController(state: .shared)
+        let state = AppState.shared
+        if CommandLine.arguments.contains("--enable-daily-budget") {
+            state.dailySettings.enabled = true
+            let saved = DailyHistory().settings
+            NSLog("Daily budget enabled: %@, allowance: %ld%%", saved.enabled ? "yes" : "no", saved.percent)
+        }
+        menuBarController = MenuBarController(state: state)
     }
 
     func applicationWillTerminate(_ notification: Notification) {

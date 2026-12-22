@@ -21,6 +21,7 @@ xcrun xcstringstool compile --output-directory "$bundle/Contents/Resources" Code
 xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -module-cache-path "${SWIFT_MODULE_CACHE_PATH:-${TMPDIR:-/tmp}/codexlimits-swift-module-cache}" -parse-as-library -swift-version 5 \
   CodexLimitsShared/UsageModels.swift \
   CodexLimitsShared/CodexWidgetContentView.swift \
+  CodexLimits/App/DailyBudget.swift CodexLimits/App/DailyBudgetView.swift \
   CodexLimits/App/AppState.swift \
   CodexLimits/App/PublicResets.swift \
   CodexLimits/App/PublicResetMenu.swift \
@@ -32,5 +33,5 @@ xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -module-cache-path "${SWIFT_
   CodexLimits/App/SettingsWindowController.swift \
   CodexLimits/Usage/CodexUsageFetcher.swift \
   CodexLimits/Usage/CodexAppServer.swift \
-  Tests/PublicResetChecks.swift Tests/ResetExpiryChecks.swift Tests/PresentationChecks.swift -o "$bundle/Contents/MacOS/checks"
+  Tests/DailyBudgetChecks.swift Tests/PublicResetChecks.swift Tests/ResetExpiryChecks.swift Tests/PresentationChecks.swift -o "$bundle/Contents/MacOS/checks"
 "$bundle/Contents/MacOS/checks"

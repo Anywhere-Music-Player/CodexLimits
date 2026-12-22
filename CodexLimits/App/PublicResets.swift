@@ -139,7 +139,7 @@ final class PublicResets {
 
     private let defaults: UserDefaults
     private static let refillKey = "PublicResets.lastFullQuota"
-    private var lastRefill: Date?
+    private(set) var lastRefill: Date?
 
     init(defaults: UserDefaults = .standard,
          load: @escaping (PublicResetAPI.Endpoint) async throws -> Data = PublicResetAPI.load) {
