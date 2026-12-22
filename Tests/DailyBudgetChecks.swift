@@ -29,7 +29,7 @@ enum DailyBudgetChecks {
             record(0, 0)
             record(Double(hour), Double(used))
             let sample = read(Double(hour))!
-            precondition(sample.planStatus == status && sample.planLabel != nil)
+            precondition(sample.planStatus == status && !sample.planLabel.isEmpty)
         }
         history.clear()
         let old = try JSONDecoder().decode(DailyBudgetSettings.self, from: Data(#"{"enabled":false,"start":540,"end":1140}"#.utf8))
@@ -139,7 +139,7 @@ enum DailyBudgetChecks {
         }
         record(2, 30)
         let partial = read(2)!
-        precondition(partial.planStatus == .unknown && partial.planLabel == nil)
+        precondition(partial.planStatus == .above && !partial.planLabel.isEmpty)
         precondition(partial.summary == expected(2))
         precondition(partial.partial && partial.spent == 2 && partial.pace == 2)
         precondition(partial.target == nil && partial.depletion == nil)
@@ -164,6 +164,16 @@ enum DailyBudgetChecks {
                     .write(to: URL(fileURLWithPath: output).appendingPathComponent("axis-\(Int(hour)).png"))
             }
         }
+        history.clear()
+        record(1 + 31.0 / 60, 32)
+        let afternoon = 16 + 20.0 / 60
+        record(afternoon, 38)
+        let observed = read(afternoon)!
+        precondition(observed.partial && observed.spent == 6 && observed.planStatus == .wellBelow)
+        precondition(observed.chartLabel == "≤ 54%" && observed.target == nil && observed.depletion == nil)
+        precondition(observed.planColor() != NSColor.systemBlue)
+        record(17, 45)
+        precondition(read(17)?.planStatus == .slowDown)
         history.clear()
         record(-0.025, 40)
         record(0.025, 41)

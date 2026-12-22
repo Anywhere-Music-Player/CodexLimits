@@ -164,7 +164,7 @@ struct DailyBudget {
             : 0.5 + 0.5 * date.timeIntervalSince(noon) / interval.end.timeIntervalSince(noon)
     }
 
-    enum PlanStatus { case wellBelow, onTrack, above, slowDown, unknown }
+    enum PlanStatus { case wellBelow, onTrack, above, slowDown }
 
     var planDeviation: Double {
         spent / allowance - dayFraction(at: points.last!.date)
@@ -172,7 +172,6 @@ struct DailyBudget {
 
     var planStatus: PlanStatus {
         if remaining == 0 { return .slowDown }
-        if partial { return .unknown }
         switch planDeviation {
         case ..<(-0.20): return .wellBelow
         case ...0.05: return .onTrack

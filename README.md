@@ -8,7 +8,7 @@
 </p>
 <p align="center">
   <a href="#quick-start">Build &amp; run</a> ·
-  <a href="https://github.com/Anywhere-Music-Player/CodexLimits/releases/tag/26.12.3">Release 26.12.3</a> ·
+  <a href="https://github.com/Anywhere-Music-Player/CodexLimits/releases/latest">Latest release</a> ·
   <a href="https://github.com/Anywhere-Music-Player/CodexLimits/issues">Report an issue</a> ·
   <a href="LICENSE">MIT license</a>
 </p>
@@ -52,7 +52,7 @@ The menu bar meter and the chart change color together. **Lime** means you have 
 
 At 14:00, an even pace would use about 7.6% of the weekly allowance. Spending 9% turns the daily meter yellow. The weekly plan still has room to spare.
 
-If tracking starts after midnight, the daily indicator stays blue until a full day can be measured or the recorded spending reaches your budget. **Since** shows when measurements began. **≤** marks an upper bound because earlier spending may be missing. Daily forecasts that need a full baseline stay blank. The weekly estimate uses the time and allowance left from now until reset.
+If tracking starts after midnight, the color compares recorded spending with the same midnight-to-midnight plan. Earlier spending may be missing. **Since** shows when measurements began. **≤** marks an upper bound on what remains. Daily forecasts that need a full baseline stay blank. The weekly estimate uses the time and allowance left from now until reset.
 
 ## ⏱️ Your limits at a glance
 
@@ -191,7 +191,7 @@ Keep the app running to refresh usage. Widgets read the latest saved values and 
 
 You’ll need a Mac with Xcode that supports the JSON project format (tested with Xcode 27.3), an Apple Developer team for signing and a local Codex runtime. Install the ChatGPT desktop app with its bundled Codex executable or put Codex CLI in `/opt/homebrew/bin` or `/usr/local/bin`. CodexLimits also recognizes the older Codex desktop app. It doesn’t download a runtime.
 
-Download the [26.12.3 source](https://github.com/Anywhere-Music-Player/CodexLimits/releases/tag/26.12.3) or clone the repository.
+Download the [latest release source](https://github.com/Anywhere-Music-Player/CodexLimits/releases/latest) or clone the repository.
 
 ```sh
 git clone https://github.com/Anywhere-Music-Player/CodexLimits.git

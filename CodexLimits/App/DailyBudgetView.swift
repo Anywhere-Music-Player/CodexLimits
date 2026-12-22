@@ -40,26 +40,23 @@ extension DailyBudget {
 
     var accessibilityLabel: String {
         var parts = [String(localized: "Daily budget"), summary]
-        if let planLabel { parts.append(planLabel) }
+        parts.append(planLabel)
         if partial || depletion != nil { parts.append(subtitle) }
         return parts.joined(separator: ", ")
     }
 
     var meterFraction: CGFloat { min(1, max(0, spent / allowance)) }
 
-    var planLabel: String? {
+    var planLabel: String {
         switch planStatus {
         case .wellBelow: String(localized: "Well below plan")
         case .onTrack: String(localized: "On track")
         case .above: String(localized: "Above plan")
         case .slowDown: String(localized: "Slow down")
-        case .unknown: nil
         }
     }
 
     func planColor(text: Bool = false) -> NSColor {
-        let status = planStatus
-        guard status != .unknown else { return .systemBlue }
         let deviation = planDeviation
         let exhausted = remaining == 0
         return NSColor(name: nil) { appearance in
@@ -170,9 +167,7 @@ struct DailyBudgetView: View {
                 }.stroke(style: StrokeStyle(lineWidth: 2, dash: [4, 3])).frame(width: 18, height: 1)
                 Text("Plan")
                 Spacer()
-                if let label = budget.planLabel {
-                    Text(label).fontWeight(.semibold).foregroundStyle(ink)
-                }
+                Text(budget.planLabel).fontWeight(.semibold).foregroundStyle(ink)
             }.font(.caption).foregroundStyle(.secondary)
             chart
             HStack {
