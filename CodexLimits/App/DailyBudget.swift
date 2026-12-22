@@ -149,9 +149,13 @@ struct DailyBudget {
         return max(allowance, weekly.limitToday)
     }
 
+    // Keep the configured goal when there is a surplus. Protect future days first.
+    var paceLimit: Double { min(allowance, weekly?.limitToday ?? allowance) }
+    var paceRemaining: Double { max(0, paceLimit - spent) }
+
     var target: Double? {
         guard now < interval.end else { return nil }
-        return remaining * 3600 / interval.end.timeIntervalSince(now)
+        return paceRemaining * 3600 / interval.end.timeIntervalSince(now)
     }
 
     // Average over at most one hour. Avoid extrapolating a single brief burst.
@@ -164,13 +168,13 @@ struct DailyBudget {
     }
 
     var depletion: Date? {
-        guard remaining > 0, let pace, pace > 0 else { return nil }
-        let estimate = now.addingTimeInterval(remaining * 3600 / pace)
+        guard paceRemaining > 0, let pace, pace > 0 else { return nil }
+        let estimate = now.addingTimeInterval(paceRemaining * 3600 / pace)
         return Date(timeIntervalSinceReferenceDate: (estimate.timeIntervalSinceReferenceDate / 60).rounded() * 60)
     }
 
     var paceTooFast: Bool {
-        guard remaining > 0, let depletion else { return false }
+        guard let depletion else { return false }
         return depletion < interval.end
     }
 
@@ -181,7 +185,7 @@ struct DailyBudget {
             : 0.5 + 0.5 * date.timeIntervalSince(noon) / interval.end.timeIntervalSince(noon)
     }
 
-    enum PlanStatus { case wellBelow, onTrack, above, warning, slowDown, reserveAvailable, usingReserve, shortfall }
+    enum PlanStatus { case wellBelow, onTrack, above, warning, slowDown, reserveAvailable, usingReserve, reduceBudget, shortfall }
 
     var planDeviation: Double {
         spent / allowance - dayFraction(at: points.last!.date)
@@ -191,6 +195,7 @@ struct DailyBudget {
         if let weekly {
             if weekly.hasShortfall { return .shortfall }
             if weekly.today == 0 { return .slowDown }
+            if weekly.needsReduction { return .reduceBudget }
             if spent > allowance { return .usingReserve }
             if spent == allowance { return .reserveAvailable }
         }
@@ -239,6 +244,7 @@ struct WeeklyOutlook {
     let reset: Date
     let available: Double
     let needed: Double
+    let recommendedDaily: Double
     let perDay: Double
     let today: Double
     let limitToday: Double
@@ -247,6 +253,7 @@ struct WeeklyOutlook {
     let projectedBalance: Double?
 
     var balance: Double { available - needed }
+    var needsReduction: Bool { balance < 0 }
     var hasShortfall: Bool { available < futureCost }
 
     init?(now: Date, measured: Date, reset: Date?, refill: Date?, used: Double,
@@ -267,6 +274,9 @@ struct WeeklyOutlook {
         limitToday = max(0, spent + available - futureCost)
         today = max(0, limitToday - spent)
         needed = futureCost + max(0, target - spent)
+        // An even daily target includes today's spending. Changing the slider
+        // to this value redistributes the balance without counting today twice.
+        recommendedDaily = (spent + available) / (1 + futureWeight)
         perDay = futureWeight > 0 ? min(100, available / futureWeight) : 0
 
         let startOfWindow = reset.addingTimeInterval(-604800)

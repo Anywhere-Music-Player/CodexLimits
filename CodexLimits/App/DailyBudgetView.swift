@@ -6,7 +6,7 @@ extension DailyBudget {
     }
 
     var forecast: String {
-        if remaining == 0, let exhausted = points.first(where: { $0.spent >= allowance }) {
+        if paceRemaining == 0, let exhausted = points.first(where: { $0.spent >= paceLimit }) {
             return (partial ? "≤ " : "") + time(exhausted.date)
         }
         guard let depletion else {
@@ -61,7 +61,8 @@ extension DailyBudget {
         switch planStatus {
         case .reserveAvailable: String(localized: "Reserve available")
         case .usingReserve: String(localized: "Using reserve")
-        case .shortfall: String(localized: "Weekly shortfall")
+        case .shortfall: String(localized: "Over budget")
+        case .reduceBudget: String(localized: "Reduce budget")
         case .wellBelow: String(localized: "Well below plan")
         case .onTrack: String(localized: "On track")
         case .above: String(localized: "Above plan")
@@ -86,7 +87,7 @@ extension DailyBudget {
             switch status {
             case .slowDown, .shortfall: return red
             case .warning, .reserveAvailable, .usingReserve: return orange
-            case .above: return yellow
+            case .above, .reduceBudget: return yellow
             case .wellBelow, .onTrack:
                 let fraction = min(1, max(0, (deviation + 0.30) / 0.20))
                 return lime.blended(withFraction: fraction, of: green) ?? green
@@ -432,7 +433,7 @@ private struct BudgetPaceView: View {
     }
 
     var body: some View {
-        if budget.weekly?.hasShortfall != false { current }
+        if budget.weekly?.needsReduction != false { current }
         HStack {
             Text(budget.targetLabel)
             Spacer()
@@ -497,6 +498,12 @@ private struct WeeklyOutlookView: View {
                     Spacer()
                     Text("≈ " + percent(value.perDay)).bold()
                 }.foregroundStyle(.red)
+            } else if value.needsReduction {
+                HStack {
+                    Text("Suggested per day")
+                    Spacer()
+                    Text("≈ " + percent(value.recommendedDaily)).bold()
+                }.foregroundStyle(Color(nsColor: budget.planColor(text: true)))
             } else {
                 BudgetPaceView(budget: budget).current
             }

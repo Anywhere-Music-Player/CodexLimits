@@ -305,6 +305,27 @@ enum DailyBudgetChecks {
                     .write(to: URL(fileURLWithPath: output).appendingPathComponent("week-\(Int(used)).png"))
             }
         }
+        // Just after midnight, 44 points must cover today and nearly three more days.
+        history.clear()
+        let almostFourDays = 96 - 2.0 / 60
+        record(0, 56, reset: almostFourDays)
+        let constrained = read(0)!
+        precondition(constrained.planStatus == .reduceBudget && constrained.remaining == 13)
+        precondition(abs(constrained.weekly!.recommendedDaily - 11) < 0.005)
+        precondition(abs(constrained.paceRemaining - 5.01) < 0.01)
+        precondition(abs(constrained.target! - 0.21) < 0.005)
+        history.settings.percent = 11
+        precondition(read(0)!.planStatus == .onTrack)
+        history.settings.percent = 13
+        record(1, 57, reset: almostFourDays)
+        let moving = read(1)!
+        precondition(moving.depletion == time(5 + 1.0 / 60) && moving.paceTooFast)
+        precondition(moving.weekly!.recommendedDaily == constrained.weekly!.recommendedDaily)
+        record(2, 62, reset: almostFourDays)
+        let exceeded = read(2)!
+        precondition(exceeded.planStatus == .shortfall && exceeded.remaining == 7)
+        precondition(exceeded.target == 0 && exceeded.depletion == nil)
+        precondition(exceeded.forecast == time(2).formatted(date: .omitted, time: .shortened))
         // A negative reserve alone calls for orange. At 00:36, a point
         // already spent out of 5.01 means today's balance will run out early.
         history.clear()
