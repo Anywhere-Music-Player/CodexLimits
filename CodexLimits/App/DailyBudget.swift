@@ -113,7 +113,6 @@ final class DailyHistory {
                            noon: calendar.date(bySettingHour: 12, minute: 0, second: 0, of: now) ?? interval.start,
                            weekly: WeeklyOutlook(now: now, measured: last.date, reset: last.reset,
                                                  refill: refillDate, used: last.used, spent: spent,
-                                                 partial: points[0].date > interval.start,
                                                  target: Double(settings.percent), calendar: calendar))
     }
 }
@@ -135,8 +134,21 @@ struct DailyBudget {
     var spent: Double { points.last!.spent }
     var remaining: Double { max(0, allowance - spent) }
     var chartLabel: String {
-        (partial ? "≤ " : "") + UsagePercentFormatter.format(remaining / allowance * 100)
+        let amount = ((allowance - spent) / 100).formatted(.percent.precision(.fractionLength(0...2)))
+        return (partial && spent != allowance ? "≤ " : "") + amount
     }
+
+    // Keep the plan anchored at zero and make space below it for actual overspending.
+    var chartScale: Double {
+        guard spent >= allowance else { return allowance }
+        return allowance + max(allowance * 0.25, (spent - allowance) * 1.15)
+    }
+
+    var reserveBoundary: Double {
+        guard let weekly else { return allowance }
+        return max(allowance, weekly.limitToday)
+    }
+
     var target: Double? {
         guard now < interval.end else { return nil }
         return remaining * 3600 / interval.end.timeIntervalSince(now)
@@ -169,13 +181,19 @@ struct DailyBudget {
             : 0.5 + 0.5 * date.timeIntervalSince(noon) / interval.end.timeIntervalSince(noon)
     }
 
-    enum PlanStatus { case wellBelow, onTrack, above, warning, slowDown }
+    enum PlanStatus { case wellBelow, onTrack, above, warning, slowDown, reserveAvailable, usingReserve, shortfall }
 
     var planDeviation: Double {
         spent / allowance - dayFraction(at: points.last!.date)
     }
 
     var planStatus: PlanStatus {
+        if let weekly {
+            if weekly.hasShortfall { return .shortfall }
+            if weekly.today == 0 { return .slowDown }
+            if spent > allowance { return .usingReserve }
+            if spent == allowance { return .reserveAvailable }
+        }
         if remaining == 0 { return .slowDown }
         // The recent hourly pace can warn before spending crosses the dashed line.
         if let depletion {
@@ -193,9 +211,9 @@ struct DailyBudget {
     }
 
     func chartPoints() -> [CGPoint] {
-        points.map {
-            let fraction = min(1, $0.spent / allowance)
-            return CGPoint(x: dayFraction(at: $0.date), y: 1 - fraction)
+        let scale = chartScale
+        return points.map {
+            CGPoint(x: dayFraction(at: $0.date), y: 1 - $0.spent / scale)
         }
     }
 }
@@ -207,41 +225,44 @@ struct WeeklyOutlook {
     let needed: Double
     let perDay: Double
     let today: Double
-    let estimated: Bool
+    let limitToday: Double
+    let futureCost: Double
     let exhaustion: Date?
+    let projectedBalance: Double?
 
     var balance: Double { available - needed }
+    var hasShortfall: Bool { available < futureCost }
 
     init?(now: Date, measured: Date, reset: Date?, refill: Date?, used: Double,
-          spent: Double, partial: Bool, target: Double, calendar: Calendar) {
+          spent: Double, target: Double, calendar: Calendar) {
         guard let reset, reset > now, reset.timeIntervalSince(measured) <= 604801,
               let day = calendar.dateInterval(of: .day, for: now),
               let finalDay = calendar.dateInterval(of: .day, for: reset) else { return nil }
         self.reset = reset
         available = 100 - used
 
-        // Full days have equal weight, including 23- and 25-hour calendar days.
-        // Without a midnight baseline, distribute only the quota left from now on.
-        estimated = partial
-        let start = partial ? now : day.start
-        let todayWeight = min(day.end, reset).timeIntervalSince(start) / day.duration
+        // Protect each calendar day after tonight. Only the last day can be fractional.
         let fullDays = calendar.dateComponents([.day], from: day.end, to: finalDay.start).day ?? 0
         let futureWeight = reset <= day.end ? 0 :
             Double(fullDays) + reset.timeIntervalSince(finalDay.start) / finalDay.duration
-        let counted = partial ? 0 : spent
-        needed = max(0, todayWeight * target - counted) + futureWeight * target
-        let pace = (available + counted) / (todayWeight + futureWeight)
-        today = max(0, min(available, pace * todayWeight - counted))
-        // If today's share has already been spent, redistribute only what remains.
-        perDay = min(100, futureWeight > 0 ? min(pace, available / futureWeight) : pace)
+        futureCost = futureWeight * target
+        // The live weekly balance already includes every charge, even on a partial day.
+        // Keep the ceiling fixed even after today's spending exceeds it.
+        limitToday = max(0, spent + available - futureCost)
+        today = max(0, limitToday - spent)
+        needed = futureCost + max(0, target - spent)
+        perDay = futureWeight > 0 ? min(100, available / futureWeight) : 0
 
         let startOfWindow = reset.addingTimeInterval(-604800)
         let cycleStart = max(startOfWindow, refill.flatMap { $0 <= measured ? $0 : nil } ?? startOfWindow)
         let elapsed = measured.timeIntervalSince(cycleStart)
+        // Project the same cycle average used for the exhaustion date through the reset.
+        let average = elapsed >= 600 ? used / elapsed : nil
+        projectedBalance = average.map { [available] in available - $0 * reset.timeIntervalSince(measured) }
         if available == 0 {
             exhaustion = now
-        } else if used > 0, elapsed >= 600 {
-            exhaustion = measured.addingTimeInterval(available * elapsed / used)
+        } else if let average, average > 0 {
+            exhaustion = measured.addingTimeInterval(available / average)
         } else {
             exhaustion = nil
         }

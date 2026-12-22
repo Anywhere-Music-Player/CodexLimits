@@ -188,19 +188,18 @@ struct SettingsView: View {
                     ResetNoticesPreview(menu: state.publicResetMenu, expiry: state.resetExpiry,
                                         textSize: state.menuBarTextSize, hasUsage: hasUsage)
                     if hasUsage, let snapshot = state.snapshot {
-                        let title = MenuBarPresentation.title(
-                            windows: [snapshot.primaryWindow, snapshot.secondaryWindow].compactMap { $0 },
-                            showsPercentages: state.showsPercentagesInMenuBar,
-                            showsProgress: state.showsProgressInMenuBar,
-                            textSize: state.menuBarTextSize
-                        )
                         let updated = String(localized: "usage.updated").trimmingCharacters(in: .whitespacesAndNewlines)
                         let time = snapshot.fetchedAt.formatted(date: .omitted, time: .shortened)
                         let caption = NSAttributedString(string: "\(updated) \(time)",
                                                          attributes: MenuBarPresentation.captionAttributes())
-                        Image(nsImage: MenuBarPresentation.statusImage(title: title, subtitle: caption, dimsTitle: false))
-                    }
-                    if let daily = state.dailyBudget {
+                        Image(nsImage: MenuBarPresentation.usageImage(
+                            windows: [snapshot.primaryWindow, snapshot.secondaryWindow].compactMap { $0 },
+                            showsPercentages: state.showsPercentagesInMenuBar,
+                            showsProgress: state.showsProgressInMenuBar,
+                            textSize: state.menuBarTextSize, subtitle: caption, dimsTitle: false,
+                            daily: state.dailyBudget
+                        ))
+                    } else if let daily = state.dailyBudget {
                         Image(nsImage: daily.statusImage(beside: nil, textSize: state.menuBarTextSize))
                     }
                 }

@@ -24,7 +24,7 @@ enum DailyBudgetChecks {
         precondition(history.settings.percent == 13)
         for (hour, used, status) in [(14, 2, DailyBudget.PlanStatus.wellBelow), (14, 7, .onTrack),
                                      (14, 9, .above), (14, 12, .slowDown), (22, 9, .wellBelow),
-                                     (23, 13, .slowDown)] {
+                                     (23, 13, .reserveAvailable)] {
             history.clear()
             record(0, 0)
             record(Double(hour), Double(used))
@@ -44,7 +44,7 @@ enum DailyBudgetChecks {
         record(0, 20)
         precondition(read(0)?.summary == expected(0) && read(0)?.meterFraction == 0)
         record(9, 20)
-        precondition(read(9)?.chartLabel == "100%" && read(9)?.pace == nil)
+        precondition(read(9)?.chartLabel == "13%" && read(9)?.pace == nil)
         record(10, 22)
         record(11, 22.5)
         record(12, 25)
@@ -53,14 +53,14 @@ enum DailyBudgetChecks {
         record(14, 28)
         record(14, 47)
         let budget = read(14)!
-        precondition(budget.chartLabel == "38%" && abs(budget.pace! - 1.6) < 0.001)
+        precondition(budget.chartLabel == "5%" && abs(budget.pace! - 1.6) < 0.001)
         precondition(abs(budget.target! - 0.5) < 0.0001)
         precondition(abs(budget.depletion!.timeIntervalSince(time(17 + 7.5 / 60))) < 60)
         precondition(budget.chartPoints().last!.x == 14.0 / 24)
         precondition(budget.summary == expected(8))
         precondition(read(14.5) == nil)
         let restored = DailyHistory(defaults: defaults)
-        precondition(restored.budget(at: time(14), calendar: calendar)?.chartLabel == "38%")
+        precondition(restored.budget(at: time(14), calendar: calendar)?.chartLabel == "5%")
         let slider = DailyBudgetView(budget: budget, percent: Binding(
             get: { history.settings.percent }, set: { history.settings.percent = $0 }
         )).sliderValue
@@ -76,7 +76,45 @@ enum DailyBudgetChecks {
             precondition(changed.weekly!.needed == Double(max(0, value - 8) + 4 * value))
             precondition(DailyHistory(defaults: defaults).settings.percent == value)
         }
-        let item = DailyBudgetMenu(state: AppState(startsServices: false), initial: budget).menuItem()
+        let budgetMenu = DailyBudgetMenu(state: AppState(startsServices: false), initial: budget)
+        let item = budgetMenu.menuItem()
+        let details = budgetMenu.detailsItem(defaults: defaults)
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.addItem(item)
+        menu.addItem(details)
+        menu.addItem(withTitle: "Refresh", action: nil, keyEquivalent: "")
+        let fullMenuHeight = menu.size.height
+        precondition(details.submenu == nil)
+        let disclosure = details.view as! BudgetDisclosureView
+        disclosure.layoutSubtreeIfNeeded()
+        let expandedHeight = disclosure.frame.height
+        precondition(disclosure.expanded && expandedHeight > 100 && disclosure.button.image != nil)
+        disclosure.button.performClick(nil)
+        precondition(!disclosure.expanded && disclosure.frame.height < expandedHeight)
+        let compactMenuHeight = menu.size.height
+        precondition(fullMenuHeight > compactMenuHeight && menu.numberOfItems == 3)
+        disclosure.button.performClick(nil)
+        precondition(disclosure.expanded && menu.size.height == fullMenuHeight)
+        disclosure.button.performClick(nil)
+        print("Budget details menu height: \(compactMenuHeight) to \(fullMenuHeight)")
+
+        let restoredDetails = budgetMenu.detailsItem(defaults: UserDefaults(suiteName: domain)!)
+        let reopened = restoredDetails.view as! BudgetDisclosureView
+        precondition(!reopened.expanded && reopened.frame.height == disclosure.frame.height)
+        reopened.button.performClick(nil)
+        precondition(reopened.expanded && reopened.frame.height == expandedHeight)
+        let saved = budgetMenu.detailsItem(defaults: UserDefaults(suiteName: domain)!)
+        precondition((saved.view as! BudgetDisclosureView).expanded)
+        if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
+            for (name, view) in [("collapsed", disclosure), ("expanded", reopened)] {
+                view.layoutSubtreeIfNeeded()
+                let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+                view.cacheDisplay(in: view.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])!
+                    .write(to: URL(fileURLWithPath: output).appendingPathComponent(name + ".png"))
+            }
+        }
         let view = item.view!
         precondition(view.frame.width >= 278 && view.frame.height >= 180)
         let usage = MenuBarPresentation.statusImage(
@@ -107,17 +145,17 @@ enum DailyBudgetChecks {
         precondition(read(15)?.pace == 0 && read(15)?.depletion == nil)
         record(16, 36)
         precondition(read(16)?.remaining == 0 && read(16)?.depletion == nil)
-        precondition(read(16)?.meterFraction == 1 && read(16)?.summary == expected(16), "Keep over-budget usage visible")
+        precondition(read(16)?.meterFraction == 16.0 / 28 && read(16)?.summary == expected(16), "Keep over-budget usage visible")
         record(20, 38)
         precondition(read(20)?.target == 0)
         record(25, 42)
-        precondition(read(25)!.partial && read(25)!.chartLabel != "100%")
+        precondition(read(25)!.partial && read(25)!.chartLabel.hasPrefix("≤ "))
         history.clear()
         precondition(read(25) == nil)
         record(1, 28)
         record(1.5, 29)
         let one = read(1.5)!
-        precondition(one.summary == expected(1) && one.meterFraction == 1.0 / 13)
+        precondition(one.summary == expected(1) && one.meterFraction == 1.0 / 20)
         for size in MenuBarTextSize.allCases {
             let meter = one.statusImage(beside: nil, textSize: size)
             let reference = MenuBarPresentation.statusImage(
@@ -170,10 +208,10 @@ enum DailyBudgetChecks {
         record(afternoon, 38)
         let observed = read(afternoon)!
         precondition(observed.partial && observed.spent == 6 && observed.planStatus == .wellBelow)
-        precondition(observed.chartLabel == "≤ 54%" && observed.target != nil && observed.depletion == nil)
+        precondition(observed.chartLabel == "≤ 7%" && observed.target != nil && observed.depletion == nil)
         precondition(observed.planColor() != NSColor.systemBlue)
         record(17, 45)
-        precondition(read(17)?.planStatus == .slowDown)
+        precondition(read(17)?.planStatus == .reserveAvailable)
         history.clear()
         // A late start must still warn even when the daily total is close to plan.
         let evening = 19 + 20.0 / 60
@@ -194,7 +232,7 @@ enum DailyBudgetChecks {
         precondition(example.paceTooFast && example.planStatus == .slowDown)
         precondition(example.depletion == time(sampleTime + 1))
         let week = example.weekly!
-        precondition(abs(week.balance - 2.64375) < 0.0001)
+        precondition(abs(week.balance - 3.01805556) < 0.0001)
         precondition(week.reserveLabel.contains("+"))
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
             let renderer = ImageRenderer(content: DailyBudgetView(budget: example)
@@ -245,7 +283,7 @@ enum DailyBudgetChecks {
         history.settings.enabled = false
         precondition(read(25) == nil)
         history.settings = DailyBudgetSettings()
-        for (used, daily, extra, delta) in [(47.0, 15.0, 8.0, 8.0), (67.0, 10.0, 3.0, -12.0)] {
+        for (used, extra, delta) in [(47.0, 14.0, 8.0), (67.0, 0.0, -12.0)] {
             history.clear()
             record(0, used - 7, reset: 96)
             record(3, used - 5, reset: 96)
@@ -255,9 +293,10 @@ enum DailyBudgetChecks {
             let example = history.budget(at: time(12), calendar: calendar, lastRefill: time(-72))!
             let value = example.weekly!
             precondition(example.noon == time(12) && example.chartPoints().last!.x == 0.5)
-            precondition(value.needed == 45 && value.balance == delta && !value.estimated)
-            precondition(value.perDay == daily && value.today == extra && history.settings.percent == 13)
+            precondition(value.needed == 45 && value.balance == delta)
+            precondition(value.today == extra && history.settings.percent == 13)
             precondition((value.exhaustion! >= value.reset) == (delta >= 0))
+            precondition(abs(value.projectedBalance! - (100 - used * 2)) < 0.001)
             if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
                 let renderer = ImageRenderer(content: DailyBudgetView(budget: example)
                     .background(Color(white: 0.14)).environment(\.colorScheme, .dark))
@@ -266,22 +305,93 @@ enum DailyBudgetChecks {
                     .write(to: URL(fileURLWithPath: output).appendingPathComponent("week-\(Int(used)).png"))
             }
         }
-        func outlook(_ reset: Double?, used: Double = 57, spent: Double = 7,
-                     partial: Bool = false) -> WeeklyOutlook? {
+        // Both halves keep their width when the reserve starts filling.
+        history.clear()
+        record(0, 32)
+        record(18.5, 42.5)
+        for (hour, spent) in [(19.5, 11), (21.0, 15), (22.0, 16), (23.0, 17)] {
+            record(hour, Double(32 + spent))
+            let day = read(hour)!
+            let left = max(0, 16 - spent)
+            let label = "\(spent)% / 16% (" + (left > 0 ? "+" : "") + "\(left)%)"
+            precondition(day.statusCaption.string == label)
+            precondition(day.planMarker == 13.0 / 16 && day.meterFraction == min(1, Double(spent) / 16))
+            precondition(day.statusWidth == 66)
+            for dark in [true, false] {
+                let mode = dark ? "dark" : "light"
+                let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)!
+                var png: Data?
+                appearance.performAsCurrentDrawingAppearance {
+                    let caption = NSAttributedString(string: "Updated: " + time(hour).formatted(date: .omitted, time: .shortened), attributes: MenuBarPresentation.captionAttributes())
+                    let pair = MenuBarPresentation.usageImage(windows: [
+                        UsageWindow(kind: .secondary, usedPercent: Double(32 + spent), resetAt: time(120),
+                                    limitWindowSeconds: 604800)
+                    ], showsPercentages: true, showsProgress: true, textSize: .small, subtitle: caption,
+                       dimsTitle: false, daily: day)
+                    precondition(pair.size.width == 144)
+                    if ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] != nil {
+                        let renderer = ImageRenderer(content: Image(nsImage: pair).padding(6)
+                            .background(Color(white: dark ? 0.13 : 0.96)).environment(\.colorScheme, dark ? .dark : .light))
+                        renderer.scale = 4
+                        png = NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])
+                    }
+                }
+                if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
+                    try png!.write(to: URL(fileURLWithPath: output).appendingPathComponent("status-\(mode)-\(spent).png"))
+                }
+            }
+        }
+        // A late start changes how much we know about daily usage, never the amount
+        // that can be spent without reducing the next four daily allowances.
+        for start in [0.0, 1 + 31.0 / 60] {
+            history.clear()
+            record(start, 32)
+            record(18, 41)
+            record(19, 43)
+            record(20, 45)
+            record(20.5, 45)
+            for (hour, spent, left, status) in [(20.5, 13, 3, DailyBudget.PlanStatus.reserveAvailable),
+                                               (21.0, 15, 1, .usingReserve), (22, 16, 0, .slowDown),
+                                               (23, 17, 0, .shortfall)] {
+                record(hour, 32 + Double(spent))
+                let day = read(hour)!
+                let week = day.weekly!
+                precondition(day.planStatus == status && week.today == Double(left))
+                precondition(week.futureCost == 52 && week.balance == Double(16 - spent))
+                precondition(day.reserveBoundary == 16 && day.chartScale > day.spent)
+                precondition(day.chartPoints().allSatisfy { (0...1).contains($0.y) })
+                if spent > 13 {
+                    precondition(day.chartPoints().last!.y < 1 - day.allowance / day.chartScale)
+                }
+                if spent == 17 { precondition(week.perDay == 12.75) }
+                if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"], start > 0 {
+                    let renderer = ImageRenderer(content: DailyBudgetView(budget: day)
+                        .background(Color(white: 0.11)).environment(\.colorScheme, .dark))
+                    renderer.scale = 2
+                    try NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])!
+                        .write(to: URL(fileURLWithPath: output).appendingPathComponent("spent-\(spent).png"))
+                }
+            }
+        }
+        func outlook(_ reset: Double?, used: Double = 57, spent: Double = 7) -> WeeklyOutlook? {
             WeeklyOutlook(now: time(12), measured: time(12), reset: reset.map(time), refill: nil,
-                          used: used, spent: spent, partial: partial, target: 13, calendar: calendar)
+                          used: used, spent: spent, target: 13, calendar: calendar)
         }
         precondition(outlook(nil) == nil && outlook(12) == nil && outlook(200) == nil)
         let noonReset = outlook(60)!
-        precondition(noonReset.perDay == 20 && noonReset.needed == 25.5 && noonReset.today == 13)
+        precondition(noonReset.futureCost == 19.5 && noonReset.needed == 25.5 && noonReset.today == 23.5)
         let shortDay = outlook(18)!
-        precondition(shortDay.today == 43 && shortDay.needed == 2.75)
-        let unknown = outlook(96, used: 65, partial: true)!
-        precondition(unknown.estimated && unknown.perDay == 10 && unknown.today == 5 && unknown.needed == 45.5)
+        precondition(shortDay.today == 43 && shortDay.futureCost == 0)
+        let tight = outlook(96, used: 58)!
+        precondition(tight.balance == -3 && tight.today == 3)
         let excess = outlook(96, used: 70, spent: 17)!
         precondition(excess.today == 0 && excess.perDay == 10 && excess.needed == 39)
         precondition(outlook(96, used: 100)!.today == 0)
         precondition(outlook(96, used: 0, spent: 0)!.exhaustion == nil)
+        precondition(outlook(96, used: 0, spent: 0)!.projectedBalance == 100)
+        let fresh = WeeklyOutlook(now: time(12), measured: time(12), reset: time(96), refill: time(11.95),
+                                  used: 1, spent: 1, target: 13, calendar: calendar)
+        precondition(fresh?.projectedBalance == nil)
         print("Passed weekly outlook and daily budget checks")
     }
 }

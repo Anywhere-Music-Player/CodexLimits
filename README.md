@@ -13,28 +13,34 @@
   <a href="LICENSE">MIT license</a>
 </p>
 
-## 📊 Will today’s budget last until midnight?
+## 📊 How much can I still use today?
 
-Set **Daily budget** to the share of your weekly allowance you want to spend each day. The default is **13%**. Drag the slider from 1% to 100% in one-point steps. The menu bar shows how much you’ve used today, even if you go over budget.
+**Available today** tells you how much more you can spend while keeping your daily target for the days after today. It already includes your weekly reserve. Set **Daily budget** with the slider from 1% to 100% in one-point steps. The default is **13%**.
+
+The daily meter reads **spent / daily ceiling (+available today)**. The tick marks your target when you have extra room. Spending beyond the tick fills the reserve segment in red. If the next reset is unknown, the meter shows spending against your daily target alone.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BudgetWarning-Dark.png">
-    <img src="Docs/Images/BudgetWarning-Light.png" width="336" alt="At 19:37, the current pace would exhaust today’s budget at 20:37. The weekly reserve is still +2.64%.">
+    <img src="Docs/Images/BudgetWarning-Light.png" width="336" alt="At 19:37, the daily target will last until about 20:37 at the current pace. There are 5 points available including the reserve.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BudgetReserve-Dark.png">
+    <img src="Docs/Images/BudgetReserve-Light.png" width="336" alt="At 21:27, spending has reached 15% against a 13% target. One more point is available before the 16% ceiling.">
   </picture>
 </p>
-<p align="center"><sub>Sample data · Full-size HEIC · <a href="Docs/Images/BudgetWarning-Light.heic">Light</a> · <a href="Docs/Images/BudgetWarning-Dark.heic">Dark</a></sub></p>
+<p align="center"><sub>26.12.6 · Sample data · Full-size HEIC · Before the target (<a href="Docs/Images/BudgetWarning-Light.heic">Light</a> · <a href="Docs/Images/BudgetWarning-Dark.heic">Dark</a>) · Using the reserve (<a href="Docs/Images/BudgetReserve-Light.heic">Light</a> · <a href="Docs/Images/BudgetReserve-Dark.heic">Dark</a>)</sub></p>
 
-**Too fast** means your current pace would use up today’s budget before midnight. In this example, you’ve used 11% of your 13% target by 19:37. At 2 percentage points per hour, the remaining 2 points would last until **20:37**. To reach midnight, slow down to **0.46 points per hour** or less.
+- **At 19:37**, the app has recorded 11 points of spending. At 2 percentage points per hour, the remaining 2 points of the daily target would last until **20:37**. The weekly balance is 57%. Keeping 13% for each of the next four days sets aside 52%, leaving **5%** available today.
+- **At 21:27**, the meter reads **15% / 16% (+1%)**. You’ve used 2 points of the reserve and can still spend **1 point**. The ceiling stays at 16% even if you go over it.
 
-**Weekly reserve** compares the allowance left with the cost of following your plan through the next reset. Here, 57% remains and the plan needs 54.36%. The **+2.64%** reserve covers the whole period. It assumes you return to your planned pace.
+The chart expands below zero when you reach your daily target. Orange shows reserve use. Red below zero shows a shortfall. The dashed line follows an even pace to local midnight. **Current pace** uses up to the last hour of readings.
 
-The chart follows your local calendar day. The solid line shows how much of today’s budget remains. The dashed line shows an even pace to midnight. **Current pace** uses up to the last hour of readings.
+Click **Budget details** to expand or collapse the forecasts in place. The menu remembers your choice across launches. The expanded section shows the pace needed to reach midnight, the time your daily target runs out, the amount reserved for later and the scheduled reset time.
 
-- **Yellow** means you may run out up to two hours early, **orange** means more than two and up to three hours early, and **red** means more than three hours early or an exhausted budget.
-- Otherwise, the meter and chart follow the dashed plan. **Lime** indicates a large reserve, **green** means on track, and yellow or red indicates spending above plan.
+**Projected at reset** uses your average spending since the start of this weekly cycle. A positive value estimates how much will be left. A negative value estimates the shortfall if you keep that pace. For example, you can still have **1%** available today under your plan while your weekly average points to a **13.69%** shortfall at reset. The forecast needs at least ten minutes of cycle history.
 
-If tracking starts after midnight, **Since** shows when measurements began. **≤** marks an upper bound because earlier spending may be missing. The target pace and forecast use the recorded balance, so they may be optimistic. An ellipsis means there are fewer than ten minutes of recent readings.
+If tracking starts after midnight, **Since** shows when measurements began. **≤** and **≥** mark bounds on figures that depend on missing readings. **Available today** uses the live weekly balance and does not require a midnight reading.
 
 ## 📅 Will your weekly limit last?
 
@@ -48,16 +54,16 @@ If tracking starts after midnight, **Since** shows when measurements began. **�
     <img src="Docs/Images/BudgetShortfall-Light.png" width="336" alt="With 33% left and 45% needed, the weekly reserve is -12%.">
   </picture>
 </p>
-<p align="center"><sub>Full-size HEIC · Surplus (<a href="Docs/Images/BudgetOnTrack-Light.heic">Light</a> · <a href="Docs/Images/BudgetOnTrack-Dark.heic">Dark</a>) · Shortfall (<a href="Docs/Images/BudgetShortfall-Light.heic">Light</a> · <a href="Docs/Images/BudgetShortfall-Dark.heic">Dark</a>)</sub></p>
+<p align="center"><sub>26.12.6 · Sample data · Full-size HEIC · Surplus (<a href="Docs/Images/BudgetOnTrack-Light.heic">Light</a> · <a href="Docs/Images/BudgetOnTrack-Dark.heic">Dark</a>) · Shortfall (<a href="Docs/Images/BudgetShortfall-Light.heic">Light</a> · <a href="Docs/Images/BudgetShortfall-Dark.heic">Dark</a>)</sub></p>
 
 Both examples show noon on Thursday with a reset at midnight on Monday. You’ve used **7% of 13%** today. The remaining 6 points plus three more days at 13% bring the total needed to **45%**.
 
-| Weekly allowance left | Weekly reserve | Even daily share | More today |
-| --- | --- | --- | --- |
-| 53% | +8% | 15% | 8% |
-| 33% | -12% | 10% | 3% |
+| Weekly allowance left | Weekly reserve | Available today |
+| --- | --- | --- |
+| 53% | +8% | 14% |
+| 33% | -12% | 0% |
 
-**More today** estimates how much you can still use if you spread the allowance evenly through your next weekly reset. It accounts for partial days and leaves your chosen target unchanged. **At average pace** projects when the allowance would run out at your average rate for this cycle.
+**Weekly reserve** is the balance after covering the unused part of today’s target and all future targets through reset. A partial final day counts only up to the reset time. If future days are already underfunded, **Daily from tomorrow** shows what you can spend each day if you stop now. In the second example, 33% over three days gives **11% per day**.
 
 ## ⏱️ Your limits at a glance
 
@@ -158,6 +164,7 @@ In **Settings → Menu bar**, choose percentages, progress meters or both. Try d
     <img src="Docs/Images/MenuBarSettings-Light.png" width="820" alt="Menu bar settings with a live preview, a 13% daily budget, reset reminders and text size controls">
   </picture>
 </p>
+<p align="center"><sub>26.12.6 · Full-size HEIC · <a href="Docs/Images/MenuBarSettings-Light.heic">Light</a> · <a href="Docs/Images/MenuBarSettings-Dark.heic">Dark</a></sub></p>
 
 - **Show daily budget** is on by default. The stepper here and the menu slider share the same target.
 - **Show upcoming reset** controls the red countdown and the announcement in the submenu. The history stays available either way.

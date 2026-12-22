@@ -75,7 +75,9 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private func populateMenu(_ menu: NSMenu) {
         menu.removeAllItems()
         if let daily = state.dailyBudget {
-            menu.addItem(DailyBudgetMenu(state: state, initial: daily).menuItem())
+            let budget = DailyBudgetMenu(state: state, initial: daily)
+            menu.addItem(budget.menuItem())
+            if daily.weekly != nil { menu.addItem(budget.detailsItem()) }
             menu.addItem(.separator())
         }
         MenuBarPresentation.resetCreditsSection(
@@ -149,13 +151,6 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         button.imageScaling = .scaleNone
         button.title = ""
         button.attributedTitle = NSAttributedString(string: "")
-        let title = MenuBarPresentation.title(
-            windows: windows,
-            showsPercentages: state.showsPercentagesInMenuBar,
-            showsProgress: progress,
-            textSize: state.menuBarTextSize
-        )
-
         let updatedLabel = String(localized: "usage.updated")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let updatedTime = snapshot.fetchedAt.formatted(date: .omitted, time: .shortened)
@@ -168,11 +163,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                 ?? "\(updatedLabel) \(updatedTime)",
             attributes: attributes
         )
-        let base = MenuBarPresentation.statusImage(
-            title: title, subtitle: updatedTitle,
-            dimsTitle: state.usageStatus.needsAttention
+        let usage = MenuBarPresentation.usageImage(
+            windows: windows, showsPercentages: state.showsPercentagesInMenuBar,
+            showsProgress: progress, textSize: state.menuBarTextSize, subtitle: updatedTitle,
+            dimsTitle: state.usageStatus.needsAttention, daily: daily
         )
-        let usage = daily?.statusImage(beside: base, textSize: state.menuBarTextSize) ?? base
         let image = MenuBarPresentation.withResetNotices(beside: usage, upcoming: countdown,
             expiring: expiry, textSize: state.menuBarTextSize) ?? usage
         button.image = image
@@ -373,21 +368,41 @@ enum MenuBarPresentation {
         ]
     }
 
-    static func meter(width: CGFloat, fraction: CGFloat, color: NSColor, font: NSFont) -> NSAttributedString {
+    static func usageImage(windows: [UsageWindow], showsPercentages: Bool, showsProgress: Bool,
+                           textSize: MenuBarTextSize, subtitle: NSAttributedString, dimsTitle: Bool,
+                           daily: DailyBudget?) -> NSImage {
+        let headline = title(windows: windows, showsPercentages: showsPercentages,
+                             showsProgress: showsProgress, textSize: textSize,
+                             minimumWidth: daily?.statusWidth ?? 0)
+        let base = statusImage(title: headline, subtitle: subtitle, dimsTitle: dimsTitle)
+        return daily?.statusImage(beside: base, textSize: textSize) ?? base
+    }
+
+    static func meter(width: CGFloat, fraction: CGFloat, color: NSColor, font: NSFont,
+                      marker: CGFloat? = nil, extraColor: NSColor = .systemRed) -> NSAttributedString {
         let attachment = NSTextAttachment()
         attachment.image = NSImage(size: NSSize(width: width, height: 5), flipped: false) { rect in
             NSColor.labelColor.withAlphaComponent(0.18).setFill()
             let track = NSBezierPath(roundedRect: rect, xRadius: 2.5, yRadius: 2.5)
             track.fill()
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            track.addClip()
             if fraction > 0 {
-                NSGraphicsContext.saveGraphicsState()
-                track.addClip()
                 color.setFill()
                 NSBezierPath(rect: NSRect(
                     x: rect.minX, y: rect.minY,
                     width: rect.width * fraction, height: rect.height
                 )).fill()
-                NSGraphicsContext.restoreGraphicsState()
+            }
+            if let marker {
+                let x = rect.minX + marker * rect.width
+                if fraction > marker {
+                    extraColor.setFill()
+                    NSRect(x: x, y: rect.minY, width: (fraction - marker) * rect.width, height: rect.height).fill()
+                }
+                NSColor.labelColor.setFill()
+                NSRect(x: x - 0.5, y: rect.minY, width: 1, height: rect.height).fill()
             }
             return true
         }
@@ -401,7 +416,8 @@ enum MenuBarPresentation {
         windows: [UsageWindow],
         showsPercentages: Bool,
         showsProgress: Bool,
-        textSize: MenuBarTextSize
+        textSize: MenuBarTextSize,
+        minimumWidth: CGFloat = 0
     ) -> NSAttributedString {
         let title = NSMutableAttributedString()
         guard showsPercentages || showsProgress else { return title }
@@ -413,18 +429,15 @@ enum MenuBarPresentation {
                 ]))
             }
             let color = metricColor(window.remainingPercent)
+            let amount = NSAttributedString(
+                string: showsPercentages ? (showsProgress ? " " : "") + UsagePercentFormatter.format(window.remainingPercent) : "",
+                attributes: [.font: font, .foregroundColor: color])
             if showsProgress {
-                let width: CGFloat = windows.count == 1 ? 32 : 16
+                let width: CGFloat = windows.count == 1 ? max(32, minimumWidth - amount.size().width) : 16
                 title.append(meter(width: width, fraction: window.remainingPercent / 100,
                                    color: color, font: font))
             }
-            if showsPercentages {
-                let prefix = showsProgress ? " " : ""
-                title.append(NSAttributedString(
-                    string: prefix + UsagePercentFormatter.format(window.remainingPercent),
-                    attributes: [.font: font, .foregroundColor: color]
-                ))
-            }
+            title.append(amount)
         }
         return title
     }
