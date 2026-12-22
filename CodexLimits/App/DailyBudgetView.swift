@@ -6,11 +6,12 @@ extension DailyBudget {
     }
 
     var forecast: String {
-        guard !partial else { return "–" }
         if remaining == 0, let exhausted = points.first(where: { $0.spent >= allowance }) {
-            return time(exhausted.date)
+            return (partial ? "≤ " : "") + time(exhausted.date)
         }
-        guard let depletion else { return "–" }
+        guard let depletion else {
+            return pace == 0 ? "≥ " + time(interval.end) : "…"
+        }
         if depletion.timeIntervalSince(now) >= 86400 {
             return "> " + Duration.seconds(86400).formatted(.units(allowed: [.hours], width: .abbreviated))
         }
@@ -52,13 +53,13 @@ extension DailyBudget {
         case .wellBelow: String(localized: "Well below plan")
         case .onTrack: String(localized: "On track")
         case .above: String(localized: "Above plan")
-        case .slowDown: String(localized: "Slow down")
+        case .warning, .slowDown: String(localized: "Slow down")
         }
     }
 
     func planColor(text: Bool = false) -> NSColor {
         let deviation = planDeviation
-        let exhausted = remaining == 0
+        let status = planStatus
         return NSColor(name: nil) { appearance in
             let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             func rgb(_ hex: Int) -> NSColor {
@@ -69,15 +70,15 @@ extension DailyBudget {
             let green = rgb(dark ? 0x36D783 : 0x00764A)
             let yellow = dark ? rgb(0xFFF532) : rgb(text ? 0x262626 : 0xFFEB00)
             let red = rgb(dark ? 0xFF635E : 0xC5252B)
-            if exhausted { return red }
-            // Blend around each boundary, keeping a solid yellow warning band.
-            func blend(_ start: NSColor, _ end: NSColor, from: Double, to: Double) -> NSColor {
-                let fraction = min(1, max(0, (deviation - from) / (to - from)))
-                return start.blended(withFraction: fraction, of: end) ?? end
+            let orange = rgb(dark ? 0xFF962E : 0xAD4900)
+            switch status {
+            case .slowDown: return red
+            case .warning: return orange
+            case .above: return yellow
+            case .wellBelow, .onTrack:
+                let fraction = min(1, max(0, (deviation + 0.30) / 0.20))
+                return lime.blended(withFraction: fraction, of: green) ?? green
             }
-            if deviation < 0 { return blend(lime, green, from: -0.30, to: -0.10) }
-            if deviation < 0.12 { return blend(green, yellow, from: 0.02, to: 0.08) }
-            return blend(yellow, red, from: 0.16, to: 0.24)
         }
     }
 
@@ -182,13 +183,17 @@ struct DailyBudgetView: View {
             Divider()
             HStack {
                 Text("Current pace")
+                if budget.paceTooFast {
+                    Text("Too fast").font(.caption.bold())
+                }
                 Spacer()
                 rate(budget.pace)
             }
+            .foregroundStyle(budget.paceTooFast ? ink : Color.primary)
             HStack {
                 Text(budget.targetLabel)
                 Spacer()
-                rate(budget.target)
+                rate(budget.target, upperBound: budget.partial)
             }
             HStack {
                 Text("Lasts until")
@@ -213,10 +218,10 @@ struct DailyBudgetView: View {
         }
     }
 
-    private func rate(_ value: Double?) -> some View {
+    private func rate(_ value: Double?, upperBound: Bool = false) -> some View {
         Text(value.map {
-            String(format: String(localized: "%@ pp/h"), $0.formatted(.number.precision(.fractionLength(2))))
-        } ?? "–").fontWeight(.semibold)
+            (upperBound ? "≤ " : "") + String(format: String(localized: "%@ pp/h"), $0.formatted(.number.precision(.fractionLength(2))))
+        } ?? "…").fontWeight(.semibold)
     }
 
     private var chart: some View {
@@ -283,6 +288,13 @@ struct DailyBudgetView: View {
 
 }
 
+extension WeeklyOutlook {
+    var reserveLabel: String {
+        (balance / 100).formatted(.percent.precision(.fractionLength(0...2))
+            .sign(strategy: .always(includingZero: false)))
+    }
+}
+
 private struct WeeklyOutlookView: View {
     let value: WeeklyOutlook
     let now: Date
@@ -314,12 +326,6 @@ private struct WeeklyOutlookView: View {
         return "≈ " + end.formatted(.dateTime.weekday(.abbreviated).hour().minute())
     }
 
-    private var balance: String {
-        let amount = abs(value.balance).formatted(.number.precision(.fractionLength(0...2)))
-        let format = value.balance >= 0 ? String(localized: "%@ pp spare") : String(localized: "%@ pp short")
-        return String(format: format, amount)
-    }
-
     var body: some View {
         VStack(spacing: 6) {
             HStack {
@@ -331,20 +337,15 @@ private struct WeeklyOutlookView: View {
             .help(value.reset.formatted(date: .abbreviated, time: .shortened))
             VStack(spacing: 7) {
                 HStack {
-                    if value.balance >= 0 {
-                        Label("On track", systemImage: "checkmark")
-                    } else {
-                        Label("Slow down", systemImage: "arrow.down.right")
-                    }
+                    Text("Weekly reserve")
                     Spacer()
-                    Text(balance)
+                    Text(value.reserveLabel).foregroundStyle(tone).fontWeight(.semibold)
                 }
-                .foregroundStyle(tone).fontWeight(.semibold)
                 GeometryReader { proxy in
                     let scale = proxy.size.width / max(100, value.needed)
                     ZStack(alignment: .leading) {
                         Capsule().fill(.secondary.opacity(0.18))
-                        Capsule().fill(tone).frame(width: value.available * scale)
+                        Capsule().fill(.secondary).frame(width: value.available * scale)
                         Capsule().fill(.primary).frame(width: 2, height: 12)
                             .offset(x: max(0, min(proxy.size.width - 2, value.needed * scale - 1)))
                     }
@@ -359,8 +360,6 @@ private struct WeeklyOutlookView: View {
                 }
                 .font(.caption).foregroundStyle(.secondary)
             }
-            .padding(9)
-            .background(tone.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
             HStack {
                 Text("Per day")
                 Spacer()
@@ -369,7 +368,7 @@ private struct WeeklyOutlookView: View {
             HStack {
                 Text("More today")
                 Spacer()
-                Text((value.estimated ? "≈ " : "") + percent(value.today)).foregroundStyle(tone)
+                Text((value.estimated ? "≈ " : "") + percent(value.today))
             }.fontWeight(.semibold)
             HStack {
                 Text("At average pace")

@@ -13,46 +13,51 @@
   <a href="LICENSE">MIT license</a>
 </p>
 
-## 📊 Will your weekly limit last?
+## 📊 Will today’s budget last until midnight?
 
-Open the menu and drag the **Daily budget** slider to choose how much of your weekly allowance to use each day. The default is **13%**. You can choose **1% to 100%** in one-point steps. The daily meter fills as you work. The number keeps climbing even if you go over budget.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BudgetOnTrack-Dark.png">
-    <img src="Docs/Images/BudgetOnTrack-Light.png" width="352" alt="On track with 53% left. The plan needs 45%, leaving 8 percentage points to spare.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BudgetShortfall-Dark.png">
-    <img src="Docs/Images/BudgetShortfall-Light.png" width="352" alt="With 33% left, the plan falls short by 12 percentage points. The recommended daily share is 10%.">
-  </picture>
-</p>
-
-<p align="center"><sub>Native menu bar and budget views with sample data. Both examples show noon on Thursday with a reset at midnight on Monday.</sub></p>
-
-Both examples show **7% of 13%** used today. That leaves **6 percentage points** in today’s plan. Three more days at 13% bring the total needed to **45%**. How much you can afford to use depends on what’s left for the week.
-
-| Weekly allowance left | Plan at 13% per day | Even daily share | More today |
-| --- | --- | --- | --- |
-| 53% | 8 points to spare | 15% | 8% |
-| 33% | 12 points short | 10% | 3% |
-
-**More today** estimates how much you can still use if you spread the allowance evenly through your account’s next weekly reset. It accounts for partial days and leaves your chosen target unchanged. **At average pace** projects when the weekly allowance would run out if usage continues at the average rate for this cycle.
-
-The chart follows your local calendar day. The solid line shows the share of today’s budget remaining. The dashed line shows an even pace to midnight. **Current pace** uses up to the last hour of observations, measured in percentage points of the weekly allowance per hour.
-
-The menu bar meter and the chart change color together. **Lime** means you have plenty of room, **green** means you’re on track, **lemon yellow** means you’re spending a little faster than planned, and **red** means you’re well above plan or out of budget. The weekly forecast is independent. You can be on track today and still need to slow down for the week.
+Set **Daily budget** to the share of your weekly allowance you want to spend each day. The default is **13%**. Drag the slider from 1% to 100% in one-point steps. The menu bar shows how much you’ve used today, even if you go over budget.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BudgetWarning-Dark.png">
-    <img src="Docs/Images/BudgetWarning-Light.png" width="336" alt="At 14:00 the yellow meter shows 9% of 13% used. The weekly forecast still has 11 points to spare.">
+    <img src="Docs/Images/BudgetWarning-Light.png" width="336" alt="At 19:37, the current pace would exhaust today’s budget at 20:37. The weekly reserve is still +2.64%.">
   </picture>
 </p>
+<p align="center"><sub>Sample data · Full-size HEIC · <a href="Docs/Images/BudgetWarning-Light.heic">Light</a> · <a href="Docs/Images/BudgetWarning-Dark.heic">Dark</a></sub></p>
 
-At 14:00, an even pace would use about 7.6% of the weekly allowance. Spending 9% turns the daily meter yellow. The weekly plan still has room to spare.
+**Too fast** means your current pace would use up today’s budget before midnight. In this example, you’ve used 11% of your 13% target by 19:37. At 2 percentage points per hour, the remaining 2 points would last until **20:37**. To reach midnight, slow down to **0.46 points per hour** or less.
 
-If tracking starts after midnight, the color compares recorded spending with the same midnight-to-midnight plan. Earlier spending may be missing. **Since** shows when measurements began. **≤** marks an upper bound on what remains. Daily forecasts that need a full baseline stay blank. The weekly estimate uses the time and allowance left from now until reset.
+**Weekly reserve** compares the allowance left with the cost of following your plan through the next reset. Here, 57% remains and the plan needs 54.36%. The **+2.64%** reserve covers the whole period. It assumes you return to your planned pace.
+
+The chart follows your local calendar day. The solid line shows how much of today’s budget remains. The dashed line shows an even pace to midnight. **Current pace** uses up to the last hour of readings.
+
+- **Yellow** means you may run out up to two hours early, **orange** means more than two and up to three hours early, and **red** means more than three hours early or an exhausted budget.
+- Otherwise, the meter and chart follow the dashed plan. **Lime** indicates a large reserve, **green** means on track, and yellow or red indicates spending above plan.
+
+If tracking starts after midnight, **Since** shows when measurements began. **≤** marks an upper bound because earlier spending may be missing. The target pace and forecast use the recorded balance, so they may be optimistic. An ellipsis means there are fewer than ten minutes of recent readings.
+
+## 📅 Will your weekly limit last?
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BudgetOnTrack-Dark.png">
+    <img src="Docs/Images/BudgetOnTrack-Light.png" width="336" alt="With 53% left and 45% needed, the weekly reserve is +8%.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BudgetShortfall-Dark.png">
+    <img src="Docs/Images/BudgetShortfall-Light.png" width="336" alt="With 33% left and 45% needed, the weekly reserve is -12%.">
+  </picture>
+</p>
+<p align="center"><sub>Full-size HEIC · Surplus (<a href="Docs/Images/BudgetOnTrack-Light.heic">Light</a> · <a href="Docs/Images/BudgetOnTrack-Dark.heic">Dark</a>) · Shortfall (<a href="Docs/Images/BudgetShortfall-Light.heic">Light</a> · <a href="Docs/Images/BudgetShortfall-Dark.heic">Dark</a>)</sub></p>
+
+Both examples show noon on Thursday with a reset at midnight on Monday. You’ve used **7% of 13%** today. The remaining 6 points plus three more days at 13% bring the total needed to **45%**.
+
+| Weekly allowance left | Weekly reserve | Even daily share | More today |
+| --- | --- | --- | --- |
+| 53% | +8% | 15% | 8% |
+| 33% | -12% | 10% | 3% |
+
+**More today** estimates how much you can still use if you spread the allowance evenly through your next weekly reset. It accounts for partial days and leaves your chosen target unchanged. **At average pace** projects when the allowance would run out at your average rate for this cycle.
 
 ## ⏱️ Your limits at a glance
 

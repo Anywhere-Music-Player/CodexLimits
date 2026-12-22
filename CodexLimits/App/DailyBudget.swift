@@ -138,7 +138,7 @@ struct DailyBudget {
         (partial ? "≤ " : "") + UsagePercentFormatter.format(remaining / allowance * 100)
     }
     var target: Double? {
-        guard !partial, now < interval.end else { return nil }
+        guard now < interval.end else { return nil }
         return remaining * 3600 / interval.end.timeIntervalSince(now)
     }
 
@@ -152,9 +152,14 @@ struct DailyBudget {
     }
 
     var depletion: Date? {
-        guard !partial, remaining > 0, let pace, pace > 0 else { return nil }
+        guard remaining > 0, let pace, pace > 0 else { return nil }
         let estimate = now.addingTimeInterval(remaining * 3600 / pace)
         return Date(timeIntervalSinceReferenceDate: (estimate.timeIntervalSinceReferenceDate / 60).rounded() * 60)
+    }
+
+    var paceTooFast: Bool {
+        guard remaining > 0, let depletion else { return false }
+        return depletion < interval.end
     }
 
     // Use the same noon anchor as the dashed plan on 23- and 25-hour days.
@@ -164,7 +169,7 @@ struct DailyBudget {
             : 0.5 + 0.5 * date.timeIntervalSince(noon) / interval.end.timeIntervalSince(noon)
     }
 
-    enum PlanStatus { case wellBelow, onTrack, above, slowDown }
+    enum PlanStatus { case wellBelow, onTrack, above, warning, slowDown }
 
     var planDeviation: Double {
         spent / allowance - dayFraction(at: points.last!.date)
@@ -172,6 +177,13 @@ struct DailyBudget {
 
     var planStatus: PlanStatus {
         if remaining == 0 { return .slowDown }
+        // The recent hourly pace can warn before spending crosses the dashed line.
+        if let depletion {
+            let shortfall = interval.end.timeIntervalSince(depletion)
+            if shortfall > 3 * 3600 { return .slowDown }
+            if shortfall > 2 * 3600 { return .warning }
+            if shortfall > 0 { return .above }
+        }
         switch planDeviation {
         case ..<(-0.20): return .wellBelow
         case ...0.05: return .onTrack

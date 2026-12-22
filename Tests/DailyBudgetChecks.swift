@@ -139,10 +139,10 @@ enum DailyBudgetChecks {
         }
         record(2, 30)
         let partial = read(2)!
-        precondition(partial.planStatus == .above && !partial.planLabel.isEmpty)
+        precondition(partial.planStatus == .slowDown && !partial.planLabel.isEmpty)
         precondition(partial.summary == expected(2))
         precondition(partial.partial && partial.spent == 2 && partial.pace == 2)
-        precondition(partial.target == nil && partial.depletion == nil)
+        precondition(partial.target == 0.5 && partial.depletion == time(7.5))
         precondition(partial.chartPoints().first!.x == 1.0 / 24)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
             let renderer = ImageRenderer(content: DailyBudgetView(budget: partial)
@@ -170,10 +170,47 @@ enum DailyBudgetChecks {
         record(afternoon, 38)
         let observed = read(afternoon)!
         precondition(observed.partial && observed.spent == 6 && observed.planStatus == .wellBelow)
-        precondition(observed.chartLabel == "≤ 54%" && observed.target == nil && observed.depletion == nil)
+        precondition(observed.chartLabel == "≤ 54%" && observed.target != nil && observed.depletion == nil)
         precondition(observed.planColor() != NSColor.systemBlue)
         record(17, 45)
         precondition(read(17)?.planStatus == .slowDown)
+        history.clear()
+        // A late start must still warn even when the daily total is close to plan.
+        let evening = 19 + 20.0 / 60
+        record(1 + 31.0 / 60, 32)
+        record(evening - 59.0 / 60, 41)
+        record(evening, 43)
+        let fast = read(evening)!
+        precondition(fast.partial && fast.remaining == 2 && fast.planStatus == .slowDown)
+        precondition(abs(fast.target! - 3.0 / 7) < 0.001 && fast.depletion == time(20 + 19.0 / 60))
+        precondition(fast.forecast.hasPrefix("≈ ") && fast.paceTooFast)
+        history.clear()
+        let sampleTime = 19 + 37.0 / 60
+        record(1 + 31.0 / 60, 32)
+        record(sampleTime - 1, 41)
+        // Four days and 4 h 21 min until reset, rounded to 4d 4h in the menu.
+        record(sampleTime, 43, reset: 120 - 2.0 / 60)
+        let example = read(sampleTime)!
+        precondition(example.paceTooFast && example.planStatus == .slowDown)
+        precondition(example.depletion == time(sampleTime + 1))
+        let week = example.weekly!
+        precondition(abs(week.balance - 2.64375) < 0.0001)
+        precondition(week.reserveLabel.contains("+"))
+        if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
+            let renderer = ImageRenderer(content: DailyBudgetView(budget: example)
+                .background(Color(white: 0.11)).environment(\.colorScheme, .dark))
+            renderer.scale = 2
+            try NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])!
+                .write(to: URL(fileURLWithPath: output).appendingPathComponent("reserve.png"))
+        }
+        for (hours, status) in [(4.0, DailyBudget.PlanStatus.onTrack), (2.0, .above),
+                                (1.5, .warning), (1.0, .warning), (0.9, .slowDown)] {
+            history.clear()
+            record(0, 10)
+            record(19, 21 - 2 / hours)
+            record(20, 21)
+            precondition(read(20)!.planStatus == status && read(20)!.paceTooFast == (hours < 4))
+        }
         history.clear()
         record(-0.025, 40)
         record(0.025, 41)
