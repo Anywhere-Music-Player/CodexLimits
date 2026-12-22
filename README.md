@@ -8,14 +8,14 @@
 </p>
 <p align="center">
   <a href="#quick-start">Build &amp; run</a> ·
-  <a href="https://github.com/Anywhere-Music-Player/CodexLimits/releases/tag/26.12.2">Release 26.12.2</a> ·
+  <a href="https://github.com/Anywhere-Music-Player/CodexLimits/releases/tag/26.12.3">Release 26.12.3</a> ·
   <a href="https://github.com/Anywhere-Music-Player/CodexLimits/issues">Report an issue</a> ·
   <a href="LICENSE">MIT license</a>
 </p>
 
 ## 📊 Will your weekly limit last?
 
-Open the menu and drag the **Daily budget** slider to choose how much of your weekly allowance to use each day. The default is **13%**. You can choose **1% to 100%** in one-point steps. The blue meter fills as you work. The number keeps climbing even if you go over budget.
+Open the menu and drag the **Daily budget** slider to choose how much of your weekly allowance to use each day. The default is **13%**. You can choose **1% to 100%** in one-point steps. The daily meter fills as you work. The number keeps climbing even if you go over budget.
 
 <p align="center">
   <picture>
@@ -39,9 +39,20 @@ Both examples show **7% of 13%** used today. That leaves **6 percentage points**
 
 **More today** estimates how much you can still use if you spread the allowance evenly through your account’s next weekly reset. It accounts for partial days and leaves your chosen target unchanged. **At average pace** projects when the weekly allowance would run out if usage continues at the average rate for this cycle.
 
-The chart follows your local calendar day. The blue line shows the share of today’s budget remaining. The dashed line shows an even pace to midnight. **Current pace** uses up to the last hour of observations, measured in percentage points of the weekly allowance per hour.
+The chart follows your local calendar day. The solid line shows the share of today’s budget remaining. The dashed line shows an even pace to midnight. **Current pace** uses up to the last hour of observations, measured in percentage points of the weekly allowance per hour.
 
-If tracking starts after midnight, **Since** shows when measurements began. **≤** marks an upper bound because earlier spending may be missing. Daily forecasts that need a full baseline stay blank. The weekly estimate uses the time and allowance left from now until reset.
+The menu bar meter and the chart change color together. **Lime** means you have plenty of room, **green** means you’re on track, **lemon yellow** means you’re spending a little faster than planned, and **red** means you’re well above plan or out of budget. The weekly forecast is independent. You can be on track today and still need to slow down for the week.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BudgetWarning-Dark.png">
+    <img src="Docs/Images/BudgetWarning-Light.png" width="336" alt="At 14:00 the yellow meter shows 9% of 13% used. The weekly forecast still has 11 points to spare.">
+  </picture>
+</p>
+
+At 14:00, an even pace would use about 7.6% of the weekly allowance. Spending 9% turns the daily meter yellow. The weekly plan still has room to spare.
+
+If tracking starts after midnight, the daily indicator stays blue until a full day can be measured or the recorded spending reaches your budget. **Since** shows when measurements began. **≤** marks an upper bound because earlier spending may be missing. Daily forecasts that need a full baseline stay blank. The weekly estimate uses the time and allowance left from now until reset.
 
 ## ⏱️ Your limits at a glance
 
@@ -180,7 +191,7 @@ Keep the app running to refresh usage. Widgets read the latest saved values and 
 
 You’ll need a Mac with Xcode that supports the JSON project format (tested with Xcode 27.3), an Apple Developer team for signing and a local Codex runtime. Install the ChatGPT desktop app with its bundled Codex executable or put Codex CLI in `/opt/homebrew/bin` or `/usr/local/bin`. CodexLimits also recognizes the older Codex desktop app. It doesn’t download a runtime.
 
-Download the [26.12.2 source](https://github.com/Anywhere-Music-Player/CodexLimits/releases/tag/26.12.2) or clone the repository.
+Download the [26.12.3 source](https://github.com/Anywhere-Music-Player/CodexLimits/releases/tag/26.12.3) or clone the repository.
 
 ```sh
 git clone https://github.com/Anywhere-Music-Player/CodexLimits.git

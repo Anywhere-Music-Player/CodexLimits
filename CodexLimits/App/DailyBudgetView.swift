@@ -40,17 +40,55 @@ extension DailyBudget {
 
     var accessibilityLabel: String {
         var parts = [String(localized: "Daily budget"), summary]
+        if let planLabel { parts.append(planLabel) }
         if partial || depletion != nil { parts.append(subtitle) }
         return parts.joined(separator: ", ")
     }
 
     var meterFraction: CGFloat { min(1, max(0, spent / allowance)) }
 
+    var planLabel: String? {
+        switch planStatus {
+        case .wellBelow: String(localized: "Well below plan")
+        case .onTrack: String(localized: "On track")
+        case .above: String(localized: "Above plan")
+        case .slowDown: String(localized: "Slow down")
+        case .unknown: nil
+        }
+    }
+
+    func planColor(text: Bool = false) -> NSColor {
+        let status = planStatus
+        guard status != .unknown else { return .systemBlue }
+        let deviation = planDeviation
+        let exhausted = remaining == 0
+        return NSColor(name: nil) { appearance in
+            let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            func rgb(_ hex: Int) -> NSColor {
+                NSColor(srgbRed: CGFloat(hex >> 16) / 255, green: CGFloat((hex >> 8) & 255) / 255,
+                        blue: CGFloat(hex & 255) / 255, alpha: 1)
+            }
+            let lime = rgb(dark ? 0xA5F63B : 0x4B7600)
+            let green = rgb(dark ? 0x36D783 : 0x00764A)
+            let yellow = dark ? rgb(0xFFF532) : rgb(text ? 0x262626 : 0xFFEB00)
+            let red = rgb(dark ? 0xFF635E : 0xC5252B)
+            if exhausted { return red }
+            // Blend around each boundary, keeping a solid yellow warning band.
+            func blend(_ start: NSColor, _ end: NSColor, from: Double, to: Double) -> NSColor {
+                let fraction = min(1, max(0, (deviation - from) / (to - from)))
+                return start.blended(withFraction: fraction, of: end) ?? end
+            }
+            if deviation < 0 { return blend(lime, green, from: -0.30, to: -0.10) }
+            if deviation < 0.12 { return blend(green, yellow, from: 0.02, to: 0.08) }
+            return blend(yellow, red, from: 0.16, to: 0.24)
+        }
+    }
+
     func statusImage(beside usage: NSImage?, textSize: MenuBarTextSize) -> NSImage {
         let font = NSFont.monospacedDigitSystemFont(ofSize: textSize.pointSize, weight: .semibold)
-        let meter = MenuBarPresentation.meter(width: 32, fraction: meterFraction, color: .systemBlue, font: font)
+        let meter = MenuBarPresentation.meter(width: 32, fraction: meterFraction, color: planColor(), font: font)
         let caption = NSAttributedString(string: summary,
-                                         attributes: MenuBarPresentation.captionAttributes(color: .systemBlue))
+                                         attributes: MenuBarPresentation.captionAttributes(color: planColor(text: true)))
         let daily = MenuBarPresentation.statusImage(title: meter, subtitle: caption, dimsTitle: false)
         guard let usage else { return daily }
         let offset = usage.size.width + 10
@@ -83,6 +121,8 @@ struct DailyBudgetMenu: View {
 
 struct DailyBudgetView: View {
     let budget: DailyBudget
+    private var accent: Color { Color(nsColor: budget.planColor()) }
+    private var ink: Color { Color(nsColor: budget.planColor(text: true)) }
     @Binding var percent: Int
 
     init(budget: DailyBudget, percent: Binding<Int>? = nil) {
@@ -106,7 +146,7 @@ struct DailyBudgetView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text(budget.summary).foregroundStyle(.blue)
+                Text(budget.summary).foregroundStyle(ink)
             }.fontWeight(.semibold)
             HStack(spacing: 7) {
                 let range = DailyBudgetSettings.range
@@ -115,13 +155,13 @@ struct DailyBudgetView: View {
                     Text("Daily budget")
                 }
                 .labelsHidden()
-                .controlSize(.small)
+                .controlSize(.small).tint(accent)
                 .accessibilityValue(Text((Double(percent) / 100).formatted(.percent)))
                 Text((Double(range.upperBound) / 100).formatted(.percent))
             }
             .font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 5) {
-                Capsule().fill(.blue).frame(width: 17, height: 2)
+                Capsule().fill(accent).frame(width: 17, height: 2)
                 Text("Remaining")
                 if budget.partial { Text(budget.subtitle) }
                 Path { p in
@@ -130,6 +170,9 @@ struct DailyBudgetView: View {
                 }.stroke(style: StrokeStyle(lineWidth: 2, dash: [4, 3])).frame(width: 18, height: 1)
                 Text("Plan")
                 Spacer()
+                if let label = budget.planLabel {
+                    Text(label).fontWeight(.semibold).foregroundStyle(ink)
+                }
             }.font(.caption).foregroundStyle(.secondary)
             chart
             HStack {
@@ -156,7 +199,7 @@ struct DailyBudgetView: View {
                 Text("Lasts until")
                 Spacer()
                 Text(budget.forecast).bold()
-            }.foregroundStyle(.blue)
+            }.foregroundStyle(ink)
             if let outlook = budget.weekly {
                 Divider()
                 WeeklyOutlookView(value: outlook, now: budget.now)
@@ -183,7 +226,7 @@ struct DailyBudgetView: View {
 
     private var chart: some View {
         Canvas { context, size in
-            let label = context.resolve(Text(budget.chartLabel).font(.caption.bold()).foregroundColor(.blue))
+            let label = context.resolve(Text(budget.chartLabel).font(.caption.bold()).foregroundColor(ink))
             let labelSize = label.measure(in: size)
             let top = ceil(labelSize.height) + 10
             let rect = CGRect(x: 5, y: top, width: size.width - 10, height: size.height - top - 5)
@@ -233,9 +276,9 @@ struct DailyBudgetView: View {
             area.addLine(to: CGPoint(x: last.x, y: rect.maxY))
             area.addLine(to: CGPoint(x: first.x, y: rect.maxY))
             area.closeSubpath()
-            context.fill(area, with: .color(.blue.opacity(0.10)))
-            context.stroke(line, with: .color(.blue), style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
-            context.fill(Path(ellipseIn: CGRect(x: last.x - 4, y: last.y - 4, width: 8, height: 8)), with: .color(.blue))
+            context.fill(area, with: .color(accent.opacity(0.10)))
+            context.stroke(line, with: .color(accent), style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
+            context.fill(Path(ellipseIn: CGRect(x: last.x - 4, y: last.y - 4, width: 8, height: 8)), with: .color(accent))
             context.draw(label, at: CGPoint(x: space.midX, y: bottom), anchor: .bottom)
         }
         .frame(minWidth: 278, idealWidth: 278)

@@ -22,6 +22,16 @@ enum DailyBudgetChecks {
         }
         precondition(history.settings.enabled, "Daily budget must be enabled on first launch")
         precondition(history.settings.percent == 13)
+        for (hour, used, status) in [(14, 2, DailyBudget.PlanStatus.wellBelow), (14, 7, .onTrack),
+                                     (14, 9, .above), (14, 12, .slowDown), (22, 9, .wellBelow),
+                                     (23, 13, .slowDown)] {
+            history.clear()
+            record(0, 0)
+            record(Double(hour), Double(used))
+            let sample = read(Double(hour))!
+            precondition(sample.planStatus == status && sample.planLabel != nil)
+        }
+        history.clear()
         let old = try JSONDecoder().decode(DailyBudgetSettings.self, from: Data(#"{"enabled":false,"start":540,"end":1140}"#.utf8))
         precondition(!old.enabled && old.percent == 13)
         history.settings.enabled = false
@@ -129,6 +139,7 @@ enum DailyBudgetChecks {
         }
         record(2, 30)
         let partial = read(2)!
+        precondition(partial.planStatus == .unknown && partial.planLabel == nil)
         precondition(partial.summary == expected(2))
         precondition(partial.partial && partial.spent == 2 && partial.pace == 2)
         precondition(partial.target == nil && partial.depletion == nil)

@@ -157,13 +157,34 @@ struct DailyBudget {
         return Date(timeIntervalSinceReferenceDate: (estimate.timeIntervalSinceReferenceDate / 60).rounded() * 60)
     }
 
+    // Use the same noon anchor as the dashed plan on 23- and 25-hour days.
+    private func dayFraction(at date: Date) -> Double {
+        date < noon
+            ? 0.5 * date.timeIntervalSince(interval.start) / noon.timeIntervalSince(interval.start)
+            : 0.5 + 0.5 * date.timeIntervalSince(noon) / interval.end.timeIntervalSince(noon)
+    }
+
+    enum PlanStatus { case wellBelow, onTrack, above, slowDown, unknown }
+
+    var planDeviation: Double {
+        spent / allowance - dayFraction(at: points.last!.date)
+    }
+
+    var planStatus: PlanStatus {
+        if remaining == 0 { return .slowDown }
+        if partial { return .unknown }
+        switch planDeviation {
+        case ..<(-0.20): return .wellBelow
+        case ...0.05: return .onTrack
+        case ...0.20: return .above
+        default: return .slowDown
+        }
+    }
+
     func chartPoints() -> [CGPoint] {
         points.map {
             let fraction = min(1, $0.spent / allowance)
-            let x = $0.date < noon
-                ? 0.5 * $0.date.timeIntervalSince(interval.start) / noon.timeIntervalSince(interval.start)
-                : 0.5 + 0.5 * $0.date.timeIntervalSince(noon) / interval.end.timeIntervalSince(noon)
-            return CGPoint(x: x, y: 1 - fraction)
+            return CGPoint(x: dayFraction(at: $0.date), y: 1 - fraction)
         }
     }
 }
