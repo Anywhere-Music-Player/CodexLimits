@@ -210,6 +210,22 @@ struct DailyBudget {
         }
     }
 
+    // The label explains the plan. The color also accounts for how quickly
+    // today's spendable balance will run out after protecting future days.
+    var colorStatus: PlanStatus {
+        let status = planStatus
+        if status == .shortfall || status == .slowDown { return status }
+        if spent < allowance && planDeviation > 0.20 { return .slowDown }
+        if let weekly, weekly.balance < 0 {
+            let hoursLeft = max(0, interval.end.timeIntervalSince(now)) / 3600
+            if weekly.today <= 0 || (pace ?? 0) * hoursLeft > weekly.today {
+                return .slowDown
+            }
+            return .warning
+        }
+        return status
+    }
+
     func chartPoints() -> [CGPoint] {
         let scale = chartScale
         return points.map {

@@ -71,7 +71,7 @@ extension DailyBudget {
 
     func planColor(text: Bool = false) -> NSColor {
         let deviation = planDeviation
-        let status = planStatus
+        let status = colorStatus
         return NSColor(name: nil) { appearance in
             let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             func rgb(_ hex: Int) -> NSColor {
@@ -94,17 +94,9 @@ extension DailyBudget {
         }
     }
 
-    private var reserveColor: NSColor {
-        NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? NSColor(srgbRed: 1, green: 0.28, blue: 0.30, alpha: 1)
-                : NSColor(srgbRed: 0.81, green: 0.07, blue: 0.13, alpha: 1)
-        }
-    }
-
     var statusCaption: NSAttributedString {
         let font = NSFont.monospacedDigitSystemFont(ofSize: 7, weight: .medium)
-        let ink = spent >= allowance ? reserveColor : planColor(text: true)
+        let ink = planColor(text: true)
         let caption = NSMutableAttributedString(
             string: weekly.map { percent(spent) + " / " + percent($0.limitToday) } ?? summary,
             attributes: [.font: font, .foregroundColor: ink])
@@ -122,9 +114,9 @@ extension DailyBudget {
     func statusImage(beside usage: NSImage?, textSize: MenuBarTextSize) -> NSImage {
         let font = NSFont.monospacedDigitSystemFont(ofSize: textSize.pointSize, weight: .semibold)
         let width = max(statusWidth, usage?.size.width ?? 0)
-        let color = spent >= allowance ? NSColor(srgbRed: 0.98, green: 0.46, blue: 0.36, alpha: 1) : planColor()
+        let color = planColor()
         let meter = MenuBarPresentation.meter(width: width, fraction: meterFraction, color: color,
-                                              font: font, marker: planMarker, extraColor: reserveColor)
+                                              font: font, marker: planMarker, extraColor: color)
         let daily = MenuBarPresentation.statusImage(title: meter, subtitle: statusCaption, dimsTitle: false)
         guard let usage else { return daily }
         let offset = width + 12
@@ -385,7 +377,7 @@ struct DailyBudgetView: View {
             area.closeSubpath()
             let style = StrokeStyle(lineWidth: 2.5, lineJoin: .round)
             if over {
-                // Clip by budget thresholds so a single large charge can cross both bands.
+                // Keep the previous portion neutral and highlight current spending.
                 func segment(_ start: CGFloat, _ end: CGFloat, _ color: Color) {
                     guard end > start else { return }
                     var layer = context
@@ -393,8 +385,7 @@ struct DailyBudgetView: View {
                     layer.stroke(line, with: .color(color), style: style)
                 }
                 segment(0, zero, budget.spent == budget.allowance ? accent : .secondary)
-                segment(zero, boundary, .orange)
-                segment(boundary, size.height, .red)
+                segment(zero, size.height, accent)
             } else {
                 context.fill(area, with: .color(accent.opacity(0.10)))
                 context.stroke(line, with: .color(accent), style: style)

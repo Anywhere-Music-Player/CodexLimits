@@ -305,6 +305,30 @@ enum DailyBudgetChecks {
                     .write(to: URL(fileURLWithPath: output).appendingPathComponent("week-\(Int(used)).png"))
             }
         }
+        // A negative reserve alone calls for orange. At 00:36, a point
+        // already spent out of 5.01 means today's balance will run out early.
+        history.clear()
+        let deadline = 96 - 2.0 / 60
+        record(0, 56, reset: deadline)
+        let reduction = read(0)!
+        precondition(reduction.colorStatus == .warning)
+        record(0.6, 57, reset: deadline)
+        let critical = read(0.6)!
+        precondition(critical.colorStatus == .slowDown && critical.weekly!.balance < 0)
+        precondition(abs(critical.weekly!.today - 4.01) < 0.01)
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            NSAppearance(named: appearance)!.performAsCurrentDrawingAppearance {
+                let caption = critical.statusCaption.attribute(.foregroundColor, at: 0, effectiveRange: nil) as! NSColor
+                let chart = critical.planColor().usingColorSpace(.sRGB)!
+                precondition(caption.usingColorSpace(.sRGB) == chart)
+                precondition(chart.redComponent > 0.7 && chart.greenComponent < 0.45)
+            }
+        }
+        record(2, 57, reset: deadline)
+        record(3, 57, reset: deadline)
+        precondition(read(3)!.colorStatus == .warning)
+        record(4, 63, reset: deadline)
+        precondition(read(4)!.colorStatus == .shortfall)
         // Both halves keep their width when the reserve starts filling.
         history.clear()
         record(0, 32)
