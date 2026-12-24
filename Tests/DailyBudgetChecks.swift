@@ -353,14 +353,14 @@ enum DailyBudgetChecks {
             precondition(current.planStatus == .ahead && current.preferred == 13)
             precondition(current.remaining == current.paceRemaining && abs(current.paceRemaining - 7.33766) < 0.00001)
             precondition(outlook.days.map(\.amount) == [7.34, 9.34, 9.32])
-            precondition(abs(current.meterFraction - 0.7858) < 0.0001)
+            precondition(abs(current.meterFraction - current.remaining / 13) < 1e-9)
             precondition(outlook.days[1].fraction == 1 && outlook.days[2].fraction < 1)
             let label = 0.0734.formatted(.percent.precision(.fractionLength(2)))
             precondition(current.statusCaption.string == label && current.advice == label)
-            precondition(abs(current.planMarker! - (1 - hour / 24)) < 1e-9)
-            precondition(abs((current.meterFraction - current.planMarker!) * current.allowance - current.planDelta) < 1e-9)
+            precondition(abs(current.planMarker! - (1 - hour / 24) * current.planWidth) < 1e-9)
+            precondition(abs((current.meterFraction - current.planMarker!) * current.preferred - current.planDelta) < 1e-9)
             precondition(abs(current.allowance - 9.33766) < 0.00001)
-            precondition(abs(current.chartPoints().last!.y - current.meterFraction) < 1e-9)
+            precondition(abs(current.chartPoints().last!.y * current.planWidth - current.meterFraction) < 1e-9)
             if hour > 16 && hour < 17 {
                 precondition(abs(current.planDelta - 4.52) < 0.01)
                 precondition(current.chartLabel.hasPrefix("+4"))
@@ -391,6 +391,31 @@ enum DailyBudgetChecks {
         }
         record(18, 76, reset: almostThreeDays)
         precondition(abs(read(18)!.paceRemaining - 5.33766) < 0.00001)
+        record(19.15, 76, reset: almostThreeDays)
+        let adjusted = read(19.15)!
+        precondition(adjusted.adjusted && abs(adjusted.planWidth * 13 - 9.34) < 0.005)
+        precondition(abs(adjusted.meterFraction * 13 - 5.34) < 0.005)
+        precondition(abs((adjusted.planWidth - adjusted.meterFraction) * 13 - 4) < 1e-9)
+        if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
+            for dark in [true, false] {
+                NSAppearance(named: dark ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance {
+                    let pair = MenuBarPresentation.usageImage(windows: [
+                        UsageWindow(kind: .secondary, usedPercent: 76, resetAt: time(almostThreeDays),
+                                    limitWindowSeconds: 604800)
+                    ], showsPercentages: true, showsProgress: true, textSize: .small,
+                       subtitle: NSAttributedString(string: "Updated: 19:09", attributes: MenuBarPresentation.captionAttributes()),
+                       dimsTitle: false, daily: adjusted)
+                    let renderer = ImageRenderer(content: VStack {
+                        Image(nsImage: pair)
+                        DailyBudgetView(budget: adjusted)
+                    }.padding(8).background(Color(white: dark ? 0.11 : 0.98))
+                        .environment(\.colorScheme, dark ? .dark : .light))
+                    renderer.scale = 2
+                    try! NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])!
+                        .write(to: URL(fileURLWithPath: output).appendingPathComponent("adjusted-\(dark).png"))
+                }
+            }
+        }
         // Both halves keep their width when the reserve starts filling.
         history.clear()
         record(0, 32)
@@ -402,7 +427,7 @@ enum DailyBudgetChecks {
             precondition(day.statusCaption.string == label && label == day.advice)
             precondition((day.planMarker == nil) == (spent >= 13))
             precondition(day.meterFraction == max(0, 13 - Double(spent)) / 13)
-            precondition(day.statusWidth == 66)
+            precondition(day.statusWidth == 66 && !day.adjusted && day.planWidth == 1)
             for dark in [true, false] {
                 let mode = dark ? "dark" : "light"
                 let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)!

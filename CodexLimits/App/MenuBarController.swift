@@ -379,7 +379,7 @@ enum MenuBarPresentation {
     }
 
     static func meter(width: CGFloat, fraction: CGFloat, color: NSColor, font: NSFont,
-                      marker: CGFloat? = nil, overrun: CGFloat? = nil) -> NSAttributedString {
+                      marker: CGFloat? = nil, planWidth: CGFloat = 1, overrun: CGFloat? = nil) -> NSAttributedString {
         let attachment = NSTextAttachment()
         attachment.image = NSImage(size: NSSize(width: width, height: 5), flipped: false) { rect in
             if let overrun {
@@ -411,6 +411,21 @@ enum MenuBarPresentation {
                     x: rect.minX, y: rect.minY,
                     width: rect.width * fraction, height: rect.height
                 )).fill()
+            }
+            if planWidth < 1 {
+                NSGraphicsContext.saveGraphicsState()
+                let start = rect.minX + rect.width * planWidth
+                NSBezierPath(rect: NSRect(x: start, y: rect.minY, width: rect.maxX - start,
+                                          height: rect.height)).addClip()
+                let stripes = NSBezierPath()
+                for x in stride(from: start - rect.height, to: rect.maxX, by: 3.5) {
+                    stripes.move(to: NSPoint(x: x, y: rect.minY))
+                    stripes.line(to: NSPoint(x: x + rect.height, y: rect.maxY))
+                }
+                stripes.lineWidth = 1
+                NSColor.labelColor.withAlphaComponent(0.42).setStroke()
+                stripes.stroke()
+                NSGraphicsContext.restoreGraphicsState()
             }
             if let marker {
                 let x = min(rect.maxX - 1, max(rect.minX, rect.minX + rect.width * marker - 0.5))

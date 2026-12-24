@@ -51,13 +51,14 @@ extension DailyBudget {
         return parts.joined(separator: ", ")
     }
 
-    var meterFraction: CGFloat {
-        allowance > 0 ? remaining / allowance : 0
-    }
+    // All three regions and the plan marker share the preferred budget scale.
+    var adjusted: Bool { (allowance * 100).rounded() < (preferred * 100).rounded() }
+    var planWidth: CGFloat { adjusted ? allowance / preferred : 1 }
+    var meterFraction: CGFloat { allowance > 0 ? remaining / allowance * planWidth : 0 }
 
     // The meter shows remaining budget, so the plan marker moves left over time.
     var planMarker: CGFloat? {
-        remaining > 0 ? 1 - planFraction : nil
+        remaining > 0 ? (1 - planFraction) * planWidth : nil
     }
 
     func planColor(text: Bool = false) -> NSColor {
@@ -95,7 +96,7 @@ extension DailyBudget {
         let width = max(statusWidth, usage?.size.width ?? 0)
         let color = planColor()
         let meter = MenuBarPresentation.meter(width: width, fraction: meterFraction, color: color,
-                                              font: font, marker: planMarker,
+                                              font: font, marker: planMarker, planWidth: planWidth,
                                               overrun: overrun > 0 ? overrun / spent : nil)
         let daily = MenuBarPresentation.statusImage(title: meter, subtitle: statusCaption, dimsTitle: false)
         guard let usage else { return daily }
@@ -227,7 +228,16 @@ struct DailyBudgetView: View {
                 Text("Used today")
                 if budget.partial { Text(budget.subtitle).font(.caption).foregroundStyle(.secondary) }
                 Spacer()
-                Text(budget.summary).fontWeight(.semibold)
+                if budget.adjusted {
+                    HStack(spacing: 4) {
+                        Text(String(format: String(localized: "%@ of %@"), budgetPercent(budget.spent), ""))
+                        Text(budgetPercent(budget.preferred)).strikethrough().foregroundStyle(.secondary)
+                        Text(budgetPercent(budget.allowance)).bold()
+                    }
+                    .lineLimit(1).minimumScaleFactor(0.85)
+                } else {
+                    Text(budget.summary).fontWeight(.semibold)
+                }
             }
             .font(.system(size: 12))
             HStack(spacing: 5) {
