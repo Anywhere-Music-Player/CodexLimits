@@ -109,10 +109,10 @@ final class DailyHistory {
             return days + 1
         }
         return DailyBudget(interval: interval, points: points, now: now,
-                           allowance: Double(settings.percent), cycleDay: cycleDay,
+                           preferred: Double(settings.percent), cycleDay: cycleDay,
                            noon: calendar.date(bySettingHour: 12, minute: 0, second: 0, of: now) ?? interval.start,
                            weekly: WeeklyOutlook(now: now, measured: last.date, reset: last.reset,
-                                                 refill: refillDate, used: last.used, spent: spent,
+                                                 used: last.used, spent: spent,
                                                  target: Double(settings.percent), calendar: calendar))
     }
 }
@@ -125,37 +125,31 @@ struct DailyBudget {
     let interval: DateInterval
     let points: [Point]
     let now: Date
-    let allowance: Double
+    let preferred: Double
     let cycleDay: Int?
     let noon: Date
     let weekly: WeeklyOutlook?
 
     var partial: Bool { points[0].date > interval.start }
     var spent: Double { points.last!.spent }
+    // Keep today's original share even after an overrun lowers tomorrow's share.
+    var allowance: Double { weekly?.dailyPlan ?? preferred }
     var remaining: Double { max(0, allowance - spent) }
-    var chartLabel: String {
-        let amount = ((allowance - spent) / 100).formatted(.percent.precision(.fractionLength(0...2)))
-        return (partial && spent != allowance ? "≤ " : "") + amount
-    }
+    var overrun: Double { max(0, spent - allowance) }
 
     // Keep the plan anchored at zero and make space below it for actual overspending.
     var chartScale: Double {
         guard spent >= allowance else { return allowance }
-        return allowance + max(allowance * 0.25, (spent - allowance) * 1.15)
+        return max(0.01, allowance + max(allowance * 0.25, overrun * 1.15))
     }
 
-    var reserveBoundary: Double {
-        guard let weekly else { return allowance }
-        return max(allowance, weekly.limitToday)
-    }
-
-    // Keep the configured goal when there is a surplus. Protect future days first.
-    var paceLimit: Double { min(allowance, weekly?.limitToday ?? allowance) }
-    var paceRemaining: Double { max(0, paceLimit - spent) }
+    var deadline: Date { min(interval.end, weekly?.reset ?? interval.end) }
+    var paceRemaining: Double { weekly?.today ?? remaining }
+    var spendingReserve: Bool { spent >= allowance && paceRemaining > 0 }
 
     var target: Double? {
-        guard now < interval.end else { return nil }
-        return paceRemaining * 3600 / interval.end.timeIntervalSince(now)
+        guard now < deadline else { return nil }
+        return paceRemaining * 3600 / deadline.timeIntervalSince(now)
     }
 
     // Average over at most one hour. Avoid extrapolating a single brief burst.
@@ -169,13 +163,12 @@ struct DailyBudget {
 
     var depletion: Date? {
         guard paceRemaining > 0, let pace, pace > 0 else { return nil }
-        let estimate = now.addingTimeInterval(paceRemaining * 3600 / pace)
-        return Date(timeIntervalSinceReferenceDate: (estimate.timeIntervalSinceReferenceDate / 60).rounded() * 60)
+        return now.addingTimeInterval(paceRemaining * 3600 / pace)
     }
 
     var paceTooFast: Bool {
         guard let depletion else { return false }
-        return depletion < interval.end
+        return depletion < deadline
     }
 
     // Use the same noon anchor as the dashed plan on 23- and 25-hour days.
@@ -185,50 +178,23 @@ struct DailyBudget {
             : 0.5 + 0.5 * date.timeIntervalSince(noon) / interval.end.timeIntervalSince(noon)
     }
 
-    enum PlanStatus { case wellBelow, onTrack, above, warning, slowDown, reserveAvailable, usingReserve, reduceBudget, shortfall }
+    var planEndX: Double { dayFraction(at: deadline) }
+    var currentX: Double { dayFraction(at: now) }
+    var planFraction: Double { currentX / planEndX }
+    var planDelta: Double { allowance * planFraction - spent }
 
-    var planDeviation: Double {
-        spent / allowance - dayFraction(at: points.last!.date)
-    }
+    enum PlanStatus { case ahead, onTrack, behind, exhausted }
 
+    // Color follows the signed distance to the dashed line. An hourly burst
+    // can change the pace advice, but cannot change the measured position.
     var planStatus: PlanStatus {
-        if let weekly {
-            if weekly.hasShortfall { return .shortfall }
-            if weekly.today == 0 { return .slowDown }
-            if weekly.needsReduction { return .reduceBudget }
-            if spent > allowance { return .usingReserve }
-            if spent == allowance { return .reserveAvailable }
+        if remaining < 1e-9 { return .exhausted }
+        // The chart shows tenths of a percentage point.
+        switch (planDelta * 10).rounded() {
+        case 0: return .onTrack
+        case let value where value > 0: return .ahead
+        default: return .behind
         }
-        if remaining == 0 { return .slowDown }
-        // The recent hourly pace can warn before spending crosses the dashed line.
-        if let depletion {
-            let shortfall = interval.end.timeIntervalSince(depletion)
-            if shortfall > 3 * 3600 { return .slowDown }
-            if shortfall > 2 * 3600 { return .warning }
-            if shortfall > 0 { return .above }
-        }
-        switch planDeviation {
-        case ..<(-0.20): return .wellBelow
-        case ...0.05: return .onTrack
-        case ...0.20: return .above
-        default: return .slowDown
-        }
-    }
-
-    // The label explains the plan. The color also accounts for how quickly
-    // today's spendable balance will run out after protecting future days.
-    var colorStatus: PlanStatus {
-        let status = planStatus
-        if status == .shortfall || status == .slowDown { return status }
-        if spent < allowance && planDeviation > 0.20 { return .slowDown }
-        if let weekly, weekly.balance < 0 {
-            let hoursLeft = max(0, interval.end.timeIntervalSince(now)) / 3600
-            if weekly.today <= 0 || (pace ?? 0) * hoursLeft > weekly.today {
-                return .slowDown
-            }
-            return .warning
-        }
-        return status
     }
 
     func chartPoints() -> [CGPoint] {
@@ -239,58 +205,80 @@ struct DailyBudget {
     }
 }
 
-// Keep the user's daily target separate from the sustainable weekly pace.
 struct WeeklyOutlook {
+    struct Allocation: Identifiable {
+        let date: Date
+        let amount: Double
+        let fraction: Double
+        var id: Date { date }
+    }
+
     let reset: Date
     let available: Double
-    let needed: Double
-    let recommendedDaily: Double
-    let perDay: Double
+    let balance: Double
     let today: Double
-    let limitToday: Double
-    let futureCost: Double
-    let exhaustion: Date?
-    let projectedBalance: Double?
+    let dailyPlan: Double
+    let perDay: Double
+    let futureWeight: Double
+    private let preferred: Double
+    let days: [Allocation]
 
-    var balance: Double { available - needed }
-    var needsReduction: Bool { balance < 0 }
-    var hasShortfall: Bool { available < futureCost }
+    // This is a simulation only. It never changes the saved preference, the
+    // daily history or the allocations displayed above the what-if slider.
+    func projection(extra: Double) -> (borrowed: Double, perDay: Double, spare: Double) {
+        let left = max(0, available - max(0, extra))
+        let rate = futureWeight > 0 ? min(preferred, left / futureWeight) : 0
+        return (max(0, perDay * futureWeight - left), rate, max(0, left - preferred * futureWeight))
+    }
 
-    init?(now: Date, measured: Date, reset: Date?, refill: Date?, used: Double,
+    init?(now: Date, measured: Date, reset: Date?, used: Double,
           spent: Double, target: Double, calendar: Calendar) {
         guard let reset, reset > now, reset.timeIntervalSince(measured) <= 604801,
-              let day = calendar.dateInterval(of: .day, for: now),
-              let finalDay = calendar.dateInterval(of: .day, for: reset) else { return nil }
+              let day = calendar.dateInterval(of: .day, for: now) else { return nil }
         self.reset = reset
-        available = 100 - used
+        preferred = target
+        available = max(0, 100 - used)
 
-        // Protect each calendar day after tonight. Only the last day can be fractional.
-        let fullDays = calendar.dateComponents([.day], from: day.end, to: finalDay.start).day ?? 0
-        let futureWeight = reset <= day.end ? 0 :
-            Double(fullDays) + reset.timeIntervalSince(finalDay.start) / finalDay.duration
-        futureCost = futureWeight * target
-        // The live weekly balance already includes every charge, even on a partial day.
-        // Keep the ceiling fixed even after today's spending exceeds it.
-        limitToday = max(0, spent + available - futureCost)
-        today = max(0, limitToday - spent)
-        needed = futureCost + max(0, target - spent)
-        // An even daily target includes today's spending. Changing the slider
-        // to this value redistributes the balance without counting today twice.
-        recommendedDaily = (spent + available) / (1 + futureWeight)
-        perDay = futureWeight > 0 ? min(100, available / futureWeight) : 0
-
-        let startOfWindow = reset.addingTimeInterval(-604800)
-        let cycleStart = max(startOfWindow, refill.flatMap { $0 <= measured ? $0 : nil } ?? startOfWindow)
-        let elapsed = measured.timeIntervalSince(cycleStart)
-        // Project the same cycle average used for the exhaustion date through the reset.
-        let average = elapsed >= 600 ? used / elapsed : nil
-        projectedBalance = average.map { [available] in available - $0 * reset.timeIntervalSince(measured) }
-        if available == 0 {
-            exhaustion = now
-        } else if let average, average > 0 {
-            exhaustion = measured.addingTimeInterval(available / average)
-        } else {
-            exhaustion = nil
+        // Each local day is one share, even across clock changes. Only the
+        // final future day can be fractional. A midnight reset adds no row.
+        var future: [(date: Date, weight: Double)] = []
+        var start = day.end
+        while start < reset {
+            guard let interval = calendar.dateInterval(of: .day, for: start),
+                  interval.end > start else { return nil }
+            future.append((start, min(1, reset.timeIntervalSince(start) / interval.duration)))
+            start = interval.end
         }
+        let weight = future.reduce(0) { $0 + $1.weight }
+        futureWeight = weight
+        let remaining = max(0, target - spent)
+        let difference = available - remaining - target * weight
+        balance = abs(difference) < 1e-9 ? 0 : difference
+
+        // Today's charges are already deducted from the weekly reading.
+        // Reconstruct the pool once, then keep the goal and spare separate.
+        let share = min(target, (available + spent) / (1 + weight))
+        dailyPlan = share
+        let reserve = spent >= target && balance > 0
+        let amount = reserve ? balance : max(0, min(available, share - spent))
+        today = amount < 1e-9 ? 0 : amount
+        perDay = weight > 0 ? (balance >= 0 ? target : (available - today) / weight) : 0
+
+        // Round cumulative allocations so the displayed rows add up. Bars
+        // always compare unrounded amounts with a full day's recommendation.
+        let scale = weight > 0 ? perDay : share
+        var total = 0.0
+        func allocation(_ date: Date, _ value: Double) -> Allocation {
+            let before = (100 * total).rounded()
+            total += value
+            let displayed = ((100 * total).rounded() - before) / 100
+            return Allocation(date: date, amount: displayed,
+                              fraction: scale > 0 ? min(1, value / scale) : 0)
+        }
+        var rows = [allocation(day.start, today)]
+        for item in future {
+            rows.append(allocation(item.date, item.weight * perDay))
+        }
+        days = rows
     }
 }

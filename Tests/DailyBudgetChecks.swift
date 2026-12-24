@@ -22,14 +22,14 @@ enum DailyBudgetChecks {
         }
         precondition(history.settings.enabled, "Daily budget must be enabled on first launch")
         precondition(history.settings.percent == 13)
-        for (hour, used, status) in [(14, 2, DailyBudget.PlanStatus.wellBelow), (14, 7, .onTrack),
-                                     (14, 9, .above), (14, 12, .slowDown), (22, 9, .wellBelow),
-                                     (23, 13, .reserveAvailable)] {
+        for (hour, used, status) in [(14, 2, DailyBudget.PlanStatus.ahead), (14, 7, .ahead),
+                                     (14, 9, .behind), (14, 12, .behind), (22, 9, .ahead),
+                                     (23, 13, .exhausted)] {
             history.clear()
             record(0, 0)
             record(Double(hour), Double(used))
             let sample = read(Double(hour))!
-            precondition(sample.planStatus == status && !sample.planLabel.isEmpty)
+            precondition(sample.planStatus == status && !sample.advice.isEmpty)
         }
         history.clear()
         let old = try JSONDecoder().decode(DailyBudgetSettings.self, from: Data(#"{"enabled":false,"start":540,"end":1140}"#.utf8))
@@ -42,9 +42,9 @@ enum DailyBudgetChecks {
         record(8, 2, duration: 86400)
         precondition(read(8) == nil)
         record(0, 20)
-        precondition(read(0)?.summary == expected(0) && read(0)?.meterFraction == 0)
+        precondition(read(0)?.summary == expected(0) && read(0)?.meterFraction == 1)
         record(9, 20)
-        precondition(read(9)?.chartLabel == "13%" && read(9)?.pace == nil)
+        precondition(read(9)?.planDelta == 4.875 && read(9)?.pace == nil)
         record(10, 22)
         record(11, 22.5)
         record(12, 25)
@@ -53,15 +53,15 @@ enum DailyBudgetChecks {
         record(14, 28)
         record(14, 47)
         let budget = read(14)!
-        precondition(budget.chartLabel == "5%" && abs(budget.pace! - 1.6) < 0.001)
+        precondition(budget.planStatus == .behind && abs(budget.pace! - 1.6) < 0.001)
         precondition(abs(budget.target! - 0.5) < 0.0001)
         precondition(abs(budget.depletion!.timeIntervalSince(time(17 + 7.5 / 60))) < 60)
         precondition(budget.chartPoints().last!.x == 14.0 / 24)
         precondition(budget.summary == expected(8))
         precondition(read(14.5) == nil)
         let restored = DailyHistory(defaults: defaults)
-        precondition(restored.budget(at: time(14), calendar: calendar)?.chartLabel == "5%")
-        let slider = DailyBudgetView(budget: budget, percent: Binding(
+        precondition(restored.budget(at: time(14), calendar: calendar)?.chartLabel == budget.chartLabel)
+        let slider = BudgetDetails(budget: budget, percent: Binding(
             get: { history.settings.percent }, set: { history.settings.percent = $0 }
         )).sliderValue
         slider.wrappedValue = 12.6
@@ -71,9 +71,9 @@ enum DailyBudgetChecks {
         for value in [1, 5, 14, 100, 13] {
             slider.wrappedValue = Double(value)
             let changed = read(14)!
-            precondition(changed.allowance == Double(value) && changed.spent == 8)
-            precondition(changed.summary == expected(8, allowance: value))
-            precondition(changed.weekly!.needed == Double(max(0, value - 8) + 4 * value))
+            precondition(changed.preferred == Double(value) && changed.spent == 8)
+            precondition(changed.summary == expected(8, allowance: min(value, 16)))
+            precondition(changed.weekly!.balance == 72 - Double(max(0, value - 8) + 4 * value))
             precondition(DailyHistory(defaults: defaults).settings.percent == value)
         }
         let budgetMenu = DailyBudgetMenu(state: AppState(startsServices: false), initial: budget)
@@ -144,10 +144,10 @@ enum DailyBudgetChecks {
         record(15, 28)
         precondition(read(15)?.pace == 0 && read(15)?.depletion == nil)
         record(16, 36)
-        precondition(read(16)?.remaining == 0 && read(16)?.depletion == nil)
-        precondition(read(16)?.meterFraction == 16.0 / 28 && read(16)?.summary == expected(16), "Keep over-budget usage visible")
+        precondition(read(16)?.remaining == 0 && read(16)?.spendingReserve == true)
+        precondition(read(16)?.meterFraction == 0 && read(16)?.summary == expected(16), "Keep over-budget usage visible")
         record(20, 38)
-        precondition(read(20)?.target == 0)
+        precondition(read(20)?.target == 2.5)
         record(25, 42)
         precondition(read(25)!.partial && read(25)!.chartLabel.hasPrefix("≤ "))
         history.clear()
@@ -155,7 +155,7 @@ enum DailyBudgetChecks {
         record(1, 28)
         record(1.5, 29)
         let one = read(1.5)!
-        precondition(one.summary == expected(1) && one.meterFraction == 1.0 / 20)
+        precondition(one.summary == expected(1) && one.meterFraction == 12.0 / 13)
         for size in MenuBarTextSize.allCases {
             let meter = one.statusImage(beside: nil, textSize: size)
             let reference = MenuBarPresentation.statusImage(
@@ -177,7 +177,7 @@ enum DailyBudgetChecks {
         }
         record(2, 30)
         let partial = read(2)!
-        precondition(partial.planStatus == .slowDown && !partial.planLabel.isEmpty)
+        precondition(partial.planStatus == .behind && !partial.advice.isEmpty)
         precondition(partial.summary == expected(2))
         precondition(partial.partial && partial.spent == 2 && partial.pace == 2)
         precondition(partial.target == 0.5 && partial.depletion == time(7.5))
@@ -207,11 +207,11 @@ enum DailyBudgetChecks {
         let afternoon = 16 + 20.0 / 60
         record(afternoon, 38)
         let observed = read(afternoon)!
-        precondition(observed.partial && observed.spent == 6 && observed.planStatus == .wellBelow)
-        precondition(observed.chartLabel == "≤ 7%" && observed.target != nil && observed.depletion == nil)
+        precondition(observed.partial && observed.spent == 6 && observed.planStatus == .ahead)
+        precondition(observed.chartLabel.hasPrefix("≤ +") && observed.target != nil && observed.depletion == nil)
         precondition(observed.planColor() != NSColor.systemBlue)
         record(17, 45)
-        precondition(read(17)?.planStatus == .reserveAvailable)
+        precondition(read(17)?.spendingReserve == true && read(17)?.planStatus == .exhausted)
         history.clear()
         // A late start must still warn even when the daily total is close to plan.
         let evening = 19 + 20.0 / 60
@@ -219,9 +219,9 @@ enum DailyBudgetChecks {
         record(evening - 59.0 / 60, 41)
         record(evening, 43)
         let fast = read(evening)!
-        precondition(fast.partial && fast.remaining == 2 && fast.planStatus == .slowDown)
+        precondition(fast.partial && fast.remaining == 2 && fast.planStatus == .behind)
         precondition(abs(fast.target! - 3.0 / 7) < 0.001 && fast.depletion == time(20 + 19.0 / 60))
-        precondition(fast.forecast.hasPrefix("≈ ") && fast.paceTooFast)
+        precondition(fast.paceTooFast && fast.accessibilityLabel.contains(String(localized: "Slow down")))
         history.clear()
         let sampleTime = 19 + 37.0 / 60
         record(1 + 31.0 / 60, 32)
@@ -229,11 +229,11 @@ enum DailyBudgetChecks {
         // Four days and 4 h 21 min until reset, rounded to 4d 4h in the menu.
         record(sampleTime, 43, reset: 120 - 2.0 / 60)
         let example = read(sampleTime)!
-        precondition(example.paceTooFast && example.planStatus == .slowDown)
+        precondition(example.paceTooFast && example.planStatus == .behind)
         precondition(example.depletion == time(sampleTime + 1))
         let week = example.weekly!
         precondition(abs(week.balance - 3.01805556) < 0.0001)
-        precondition(week.reserveLabel.contains("+"))
+        precondition(week.today == 2)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
             let renderer = ImageRenderer(content: DailyBudgetView(budget: example)
                 .background(Color(white: 0.11)).environment(\.colorScheme, .dark))
@@ -241,13 +241,13 @@ enum DailyBudgetChecks {
             try NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])!
                 .write(to: URL(fileURLWithPath: output).appendingPathComponent("reserve.png"))
         }
-        for (hours, status) in [(4.0, DailyBudget.PlanStatus.onTrack), (2.0, .above),
-                                (1.5, .warning), (1.0, .warning), (0.9, .slowDown)] {
+        // The same position stays orange even when the last hour's pace changes.
+        for hours in [4.0, 2.0, 1.5, 1.0, 0.9] {
             history.clear()
             record(0, 10)
             record(19, 21 - 2 / hours)
             record(20, 21)
-            precondition(read(20)!.planStatus == status && read(20)!.paceTooFast == (hours < 4))
+            precondition(read(20)!.planStatus == .behind && read(20)!.paceTooFast == (hours < 4))
         }
         history.clear()
         record(-0.025, 40)
@@ -283,7 +283,7 @@ enum DailyBudgetChecks {
         history.settings.enabled = false
         precondition(read(25) == nil)
         history.settings = DailyBudgetSettings()
-        for (used, extra, delta) in [(47.0, 14.0, 8.0), (67.0, 0.0, -12.0)] {
+        for (used, extra, delta) in [(47.0, 6.0, 8.0), (67.0, 3.0, -12.0)] {
             history.clear()
             record(0, used - 7, reset: 96)
             record(3, used - 5, reset: 96)
@@ -293,10 +293,10 @@ enum DailyBudgetChecks {
             let example = history.budget(at: time(12), calendar: calendar, lastRefill: time(-72))!
             let value = example.weekly!
             precondition(example.noon == time(12) && example.chartPoints().last!.x == 0.5)
-            precondition(value.needed == 45 && value.balance == delta)
+            precondition(value.available - value.balance == 45 && value.balance == delta)
             precondition(value.today == extra && history.settings.percent == 13)
-            precondition((value.exhaustion! >= value.reset) == (delta >= 0))
-            precondition(abs(value.projectedBalance! - (100 - used * 2)) < 0.001)
+            precondition(value.days.count == 4 && value.days.first!.amount == extra)
+            precondition(value.days.dropFirst().allSatisfy { $0.fraction == 1 })
             if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
                 let renderer = ImageRenderer(content: DailyBudgetView(budget: example)
                     .background(Color(white: 0.14)).environment(\.colorScheme, .dark))
@@ -305,51 +305,80 @@ enum DailyBudgetChecks {
                     .write(to: URL(fileURLWithPath: output).appendingPathComponent("week-\(Int(used)).png"))
             }
         }
-        // Just after midnight, 44 points must cover today and nearly three more days.
-        history.clear()
-        let almostFourDays = 96 - 2.0 / 60
-        record(0, 56, reset: almostFourDays)
-        let constrained = read(0)!
-        precondition(constrained.planStatus == .reduceBudget && constrained.remaining == 13)
-        precondition(abs(constrained.weekly!.recommendedDaily - 11) < 0.005)
-        precondition(abs(constrained.paceRemaining - 5.01) < 0.01)
-        precondition(abs(constrained.target! - 0.21) < 0.005)
-        history.settings.percent = 11
-        precondition(read(0)!.planStatus == .onTrack)
-        history.settings.percent = 13
-        record(1, 57, reset: almostFourDays)
-        let moving = read(1)!
-        precondition(moving.depletion == time(5 + 1.0 / 60) && moving.paceTooFast)
-        precondition(moving.weekly!.recommendedDaily == constrained.weekly!.recommendedDaily)
-        record(2, 62, reset: almostFourDays)
-        let exceeded = read(2)!
-        precondition(exceeded.planStatus == .shortfall && exceeded.remaining == 7)
-        precondition(exceeded.target == 0 && exceeded.depletion == nil)
-        precondition(exceeded.forecast == time(2).formatted(date: .omitted, time: .shortened))
-        // A negative reserve alone calls for orange. At 00:36, a point
-        // already spent out of 5.01 means today's balance will run out early.
+        // A negative weekly balance reduces the recommendation, never the saved goal.
         history.clear()
         let deadline = 96 - 2.0 / 60
         record(0, 56, reset: deadline)
         let reduction = read(0)!
-        precondition(reduction.colorStatus == .warning)
+        precondition(reduction.planStatus == .onTrack && reduction.preferred == 13)
+        precondition(abs(reduction.paceRemaining - 11) < 0.005)
+        precondition(abs(reduction.target! - 0.46) < 0.005)
+        history.settings.percent = 11
+        precondition(read(0)!.planStatus == .onTrack)
+        history.settings.percent = 13
         record(0.6, 57, reset: deadline)
         let critical = read(0.6)!
-        precondition(critical.colorStatus == .slowDown && critical.weekly!.balance < 0)
-        precondition(abs(critical.weekly!.today - 4.01) < 0.01)
+        precondition(critical.planStatus == .behind && critical.weekly!.balance < 0)
+        precondition(critical.meterFraction < critical.planMarker!)
+        precondition(abs(critical.weekly!.today - 10) < 0.005)
+        precondition(abs(critical.depletion!.timeIntervalSince(time(6.6))) < 10)
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
             NSAppearance(named: appearance)!.performAsCurrentDrawingAppearance {
+                let yellow = reduction.planColor().usingColorSpace(.sRGB)!
+                precondition(yellow.redComponent > 0.9 && yellow.greenComponent > 0.7 && yellow.blueComponent < 0.3)
                 let caption = critical.statusCaption.attribute(.foregroundColor, at: 0, effectiveRange: nil) as! NSColor
                 let chart = critical.planColor().usingColorSpace(.sRGB)!
                 precondition(caption.usingColorSpace(.sRGB) == chart)
-                precondition(chart.redComponent > 0.7 && chart.greenComponent < 0.45)
+                precondition(chart.redComponent > chart.greenComponent && chart.greenComponent > chart.blueComponent)
             }
         }
         record(2, 57, reset: deadline)
         record(3, 57, reset: deadline)
-        precondition(read(3)!.colorStatus == .warning)
+        precondition(read(3)!.planStatus == .ahead && read(3)!.pace == 0)
         record(4, 63, reset: deadline)
-        precondition(read(4)!.colorStatus == .shortfall)
+        precondition(read(4)!.planStatus == .behind)
+        record(5, 68, reset: deadline)
+        precondition(read(5)!.planStatus == .exhausted && read(5)!.remaining == 0)
+        // The same weekly pool at two different times must not shrink with the clock.
+        history.clear()
+        let almostThreeDays = 72 - 2.0 / 60
+        record(0, 72, reset: almostThreeDays)
+        record(1.5, 73, reset: almostThreeDays)
+        record(2.3, 74, reset: almostThreeDays)
+        record(12.5, 74, reset: almostThreeDays)
+        for hour in [13 + 26.0 / 60, 16 + 46.0 / 60, 17.0] {
+            record(hour, 74, reset: almostThreeDays)
+            let current = read(hour)!
+            let outlook = current.weekly!
+            precondition(current.planStatus == .ahead && current.preferred == 13)
+            precondition(current.remaining == current.paceRemaining && abs(current.paceRemaining - 7.33766) < 0.00001)
+            precondition(outlook.days.map(\.amount) == [7.34, 9.34, 9.32])
+            precondition(abs(current.meterFraction - 0.7858) < 0.0001)
+            precondition(outlook.days[1].fraction == 1 && outlook.days[2].fraction < 1)
+            let label = 0.0734.formatted(.percent.precision(.fractionLength(2)))
+            precondition(current.statusCaption.string == label && current.advice == label)
+            precondition(abs(current.planMarker! - (1 - hour / 24)) < 1e-9)
+            precondition(abs((current.meterFraction - current.planMarker!) * current.allowance - current.planDelta) < 1e-9)
+            precondition(abs(current.allowance - 9.33766) < 0.00001)
+            precondition(abs(current.chartPoints().last!.y - current.meterFraction) < 1e-9)
+            if hour > 16 && hour < 17 {
+                precondition(abs(current.planDelta - 4.52) < 0.01)
+                precondition(current.chartLabel.hasPrefix("+4"))
+                let preview = outlook.projection(extra: 11)
+                precondition(abs(preview.borrowed - 3.66) < 0.005 && abs(preview.perDay - 7.505) < 0.001)
+                precondition(outlook.projection(extra: 0).borrowed == 0)
+                precondition(outlook.projection(extra: outlook.available).perDay == 0)
+                precondition(history.settings.percent == 13 && read(hour)!.advice == label)
+                for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+                    NSAppearance(named: appearance)!.performAsCurrentDrawingAppearance {
+                        let green = current.planColor().usingColorSpace(.sRGB)!
+                        precondition(green.greenComponent > green.redComponent)
+                    }
+                }
+            }
+        }
+        record(18, 76, reset: almostThreeDays)
+        precondition(abs(read(18)!.paceRemaining - 5.33766) < 0.00001)
         // Both halves keep their width when the reserve starts filling.
         history.clear()
         record(0, 32)
@@ -357,10 +386,10 @@ enum DailyBudgetChecks {
         for (hour, spent) in [(19.5, 11), (21.0, 15), (22.0, 16), (23.0, 17)] {
             record(hour, Double(32 + spent))
             let day = read(hour)!
-            let left = max(0, 16 - spent)
-            let label = "\(spent)% / 16% (" + (left > 0 ? "+" : "") + "\(left)%)"
-            precondition(day.statusCaption.string == label)
-            precondition(day.planMarker == 13.0 / 16 && day.meterFraction == min(1, Double(spent) / 16))
+            let label = [11: "2%", 15: "1% spare", 16: "Pause today", 17: "Pause today"][spent]!
+            precondition(day.statusCaption.string == label && label == day.advice)
+            precondition((day.planMarker == nil) == (spent >= 13))
+            precondition(day.meterFraction == max(0, 13 - Double(spent)) / 13)
             precondition(day.statusWidth == 66)
             for dark in [true, false] {
                 let mode = dark ? "dark" : "light"
@@ -386,8 +415,7 @@ enum DailyBudgetChecks {
                 }
             }
         }
-        // A late start changes how much we know about daily usage, never the amount
-        // that can be spent without reducing the next four daily allowances.
+        // Once the goal is exceeded, spare capacity depends on the live balance.
         for start in [0.0, 1 + 31.0 / 60] {
             history.clear()
             record(start, 32)
@@ -395,15 +423,13 @@ enum DailyBudgetChecks {
             record(19, 43)
             record(20, 45)
             record(20.5, 45)
-            for (hour, spent, left, status) in [(20.5, 13, 3, DailyBudget.PlanStatus.reserveAvailable),
-                                               (21.0, 15, 1, .usingReserve), (22, 16, 0, .slowDown),
-                                               (23, 17, 0, .shortfall)] {
+            for (hour, spent, left) in [(20.5, 13, 3), (21.0, 15, 1), (22, 16, 0), (23, 17, 0)] {
                 record(hour, 32 + Double(spent))
                 let day = read(hour)!
                 let week = day.weekly!
-                precondition(day.planStatus == status && week.today == Double(left))
-                precondition(week.futureCost == 52 && week.balance == Double(16 - spent))
-                precondition(day.reserveBoundary == 16 && day.chartScale > day.spent)
+                precondition(day.planStatus == .exhausted && week.today == Double(left))
+                precondition(week.balance == Double(16 - spent))
+                precondition(day.chartScale > day.spent)
                 precondition(day.chartPoints().allSatisfy { (0...1).contains($0.y) })
                 if spent > 13 {
                     precondition(day.chartPoints().last!.y < 1 - day.allowance / day.chartScale)
@@ -418,25 +444,56 @@ enum DailyBudgetChecks {
                 }
             }
         }
+        history.clear()
+        record(0, 40, reset: 18)
+        record(9, 46.5, reset: 18)
+        precondition(read(9)!.planEndX == 0.75 && read(9)!.planStatus == .onTrack)
+        precondition(read(9)!.planMarker == read(9)!.meterFraction)
+        history.clear()
+        record(0, 100, reset: 48)
+        precondition(read(0)!.planStatus == .exhausted && read(0)!.chartPoints()[0].y.isFinite)
+        history.clear()
+        record(0, 20, reset: 200)
+        precondition(read(0)!.weekly == nil && read(0)!.allowance == 13)
+        precondition(BudgetDetails(budget: read(0)!).sliderValue.wrappedValue == 13)
         func outlook(_ reset: Double?, used: Double = 57, spent: Double = 7) -> WeeklyOutlook? {
-            WeeklyOutlook(now: time(12), measured: time(12), reset: reset.map(time), refill: nil,
+            WeeklyOutlook(now: time(12), measured: time(12), reset: reset.map(time),
                           used: used, spent: spent, target: 13, calendar: calendar)
         }
         precondition(outlook(nil) == nil && outlook(12) == nil && outlook(200) == nil)
         let noonReset = outlook(60)!
-        precondition(noonReset.futureCost == 19.5 && noonReset.needed == 25.5 && noonReset.today == 23.5)
-        let shortDay = outlook(18)!
-        precondition(shortDay.today == 43 && shortDay.futureCost == 0)
-        let tight = outlook(96, used: 58)!
-        precondition(tight.balance == -3 && tight.today == 3)
-        let excess = outlook(96, used: 70, spent: 17)!
-        precondition(excess.today == 0 && excess.perDay == 10 && excess.needed == 39)
-        precondition(outlook(96, used: 100)!.today == 0)
-        precondition(outlook(96, used: 0, spent: 0)!.exhaustion == nil)
-        precondition(outlook(96, used: 0, spent: 0)!.projectedBalance == 100)
-        let fresh = WeeklyOutlook(now: time(12), measured: time(12), reset: time(96), refill: time(11.95),
-                                  used: 1, spent: 1, target: 13, calendar: calendar)
-        precondition(fresh?.projectedBalance == nil)
+        let proposed = noonReset.projection(extra: noonReset.today)
+        precondition(proposed.spare == 17.5 && proposed.borrowed == 0 && proposed.perDay == 13)
+        precondition(noonReset.projection(extra: 24.5).borrowed == 1)
+        precondition(noonReset.days.map(\.amount) == [6, 13, 6.5])
+        precondition(noonReset.days.last!.fraction == 0.5 && noonReset.balance == 17.5)
+        let sameDay = outlook(18)!
+        precondition(sameDay.days.count == 1 && sameDay.today == 6 && sameDay.balance == 37)
+        precondition(outlook(24)!.days.count == 1)
+        precondition(outlook(96, used: 58)!.today == 5.25)
+        precondition(outlook(96, used: 70, spent: 17)!.perDay == 10)
+        precondition(outlook(96, used: 100)!.days.allSatisfy { $0.amount == 0 && $0.fraction == 0 })
+        for used in [71.0, 78.0] {
+            history.clear()
+            record(0, used - 15, reset: almostThreeDays)
+            record(18, used, reset: almostThreeDays)
+            record(19, used, reset: almostThreeDays)
+            let over = read(19)!
+            precondition(over.planStatus == .exhausted && over.chartLabel.hasPrefix("−2"))
+            precondition(over.weekly!.days[0].amount == (used == 71 ? 3.02 : 0))
+            precondition(abs(over.weekly!.balance - (used == 71 ? 3.02 : -3.98)) < 0.005)
+        }
+        for reset in [18.0, 24, 36, 48, 60, almostThreeDays, 96, 168] {
+            for left in [0.0, 0.01, 1, 13, 26, 33, 44, 65, 99] {
+                for spent in [0.0, 2, 7, 13, 15, 25] {
+                    let plan = outlook(reset, used: 100 - left, spent: spent)!
+                    let unallocated = spent < 13 ? max(0, plan.balance) : 0
+                    let sum = plan.days.reduce(0) { $0 + $1.amount }
+                    precondition(abs(sum + unallocated - left) <= 0.00501)
+                    precondition(plan.days.allSatisfy { (0...1).contains($0.fraction) && $0.amount >= 0 })
+                }
+            }
+        }
         print("Passed weekly outlook and daily budget checks")
     }
 }

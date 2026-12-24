@@ -1,22 +1,33 @@
 import SwiftUI
 
 extension DailyBudget {
-    private func time(_ date: Date) -> String {
-        date.formatted(date: .omitted, time: .shortened)
+    var chartLabel: String {
+        let bound = partial ? "≤ " : ""
+        if overrun > 0 {
+            return bound + String(format: String(localized: "%@ pp today"), signedPoints(-overrun))
+        }
+        if planStatus == .exhausted { return budgetPercent(0) }
+        let delta = (planDelta * 10).rounded() / 10
+        return bound + String(format: String(localized: "%@ pp"), signedPoints(delta == 0 ? 0 : delta))
     }
 
-    var forecast: String {
-        if paceRemaining == 0, let exhausted = points.first(where: { $0.spent >= paceLimit }) {
-            return (partial ? "≤ " : "") + time(exhausted.date)
+    var advice: String {
+        guard paceRemaining > 0 else { return String(localized: "Pause today") }
+        let value = paceRemaining < 0.005 ? "<" + budgetPercent(0.01) : budgetPercent(paceRemaining)
+        if spendingReserve { return String(format: String(localized: "%@ spare"), value) }
+        return (partial ? "≤ " : "") + value
+    }
+
+    var guidance: String {
+        if spendingReserve { return String(localized: "Using reserve") }
+        if remaining == 0 && overrun == 0 { return String(localized: "Pause today") }
+        if paceTooFast { return String(localized: "Slow down") }
+        switch planStatus {
+        case .ahead: return String(localized: "Below planned usage")
+        case .onTrack: return String(localized: "On track")
+        case .behind: return String(localized: "Above plan")
+        case .exhausted: return String(localized: "Over budget")
         }
-        guard let depletion else {
-            return pace == 0 ? "≥ " + time(interval.end) : "…"
-        }
-        if depletion.timeIntervalSince(now) >= 86400 {
-            return "> " + Duration.seconds(86400).formatted(.units(allowed: [.hours], width: .abbreviated))
-        }
-        return "≈ " + depletion.formatted(date: Calendar.current.isDate(now, inSameDayAs: depletion)
-                                         ? .omitted : .abbreviated, time: .shortened)
     }
 
     var summary: String {
@@ -26,88 +37,55 @@ extension DailyBudget {
     }
 
     var targetLabel: String {
-        String(format: String(localized: "To last until %@"), time(interval.end))
+        String(format: String(localized: "To last until %@"), deadline.formatted(date: .omitted, time: .shortened))
     }
 
-    fileprivate var subtitle: String {
-        if partial {
-            return String(format: String(localized: "Since %@"), time(points[0].date))
-        }
-        guard let depletion, Calendar.current.isDate(now, inSameDayAs: depletion) else {
-            return String(localized: "Daily budget")
-        }
-        return String(format: String(localized: "Until %@"), time(depletion))
+    var subtitle: String {
+        String(format: String(localized: "Since %@"), points[0].date.formatted(date: .omitted, time: .shortened))
     }
 
     var accessibilityLabel: String {
-        var parts = [String(localized: "Daily budget"), summary]
-        parts.append(planLabel)
-        if let weekly { parts.append(String(localized: "Available today") + " " + percent(weekly.today)) }
-        if partial || depletion != nil { parts.append(subtitle) }
+        var parts = [String(localized: "Available today"), advice, summary, chartLabel, guidance]
+        if partial { parts.append(subtitle) }
+        if let target, target > 0 { parts += [targetLabel, rate(target)] }
         return parts.joined(separator: ", ")
     }
 
     var meterFraction: CGFloat {
-        let limit = weekly?.limitToday ?? allowance
-        return limit > 0 ? min(1, spent / limit) : 1
+        allowance > 0 ? remaining / allowance : 0
     }
 
+    // The meter shows remaining budget, so the plan marker moves left over time.
     var planMarker: CGFloat? {
-        guard let weekly, weekly.limitToday > allowance else { return nil }
-        return allowance / weekly.limitToday
-    }
-
-    var planLabel: String {
-        switch planStatus {
-        case .reserveAvailable: String(localized: "Reserve available")
-        case .usingReserve: String(localized: "Using reserve")
-        case .shortfall: String(localized: "Over budget")
-        case .reduceBudget: String(localized: "Reduce budget")
-        case .wellBelow: String(localized: "Well below plan")
-        case .onTrack: String(localized: "On track")
-        case .above: String(localized: "Above plan")
-        case .warning, .slowDown: String(localized: "Slow down")
-        }
+        remaining > 0 ? 1 - planFraction : nil
     }
 
     func planColor(text: Bool = false) -> NSColor {
-        let deviation = planDeviation
-        let status = colorStatus
+        let status = planStatus
         return NSColor(name: nil) { appearance in
             let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             func rgb(_ hex: Int) -> NSColor {
                 NSColor(srgbRed: CGFloat(hex >> 16) / 255, green: CGFloat((hex >> 8) & 255) / 255,
                         blue: CGFloat(hex & 255) / 255, alpha: 1)
             }
-            let lime = rgb(dark ? 0xA5F63B : 0x4B7600)
             let green = rgb(dark ? 0x36D783 : 0x00764A)
-            let yellow = dark ? rgb(0xFFF532) : rgb(text ? 0x262626 : 0xFFEB00)
+            let yellow = dark ? rgb(0xFFF532) : rgb(text ? 0x6D5700 : 0xF3CA00)
             let red = rgb(dark ? 0xFF635E : 0xC5252B)
             let orange = rgb(dark ? 0xFF962E : 0xAD4900)
             switch status {
-            case .slowDown, .shortfall: return red
-            case .warning, .reserveAvailable, .usingReserve: return orange
-            case .above, .reduceBudget: return yellow
-            case .wellBelow, .onTrack:
-                let fraction = min(1, max(0, (deviation + 0.30) / 0.20))
-                return lime.blended(withFraction: fraction, of: green) ?? green
+            case .exhausted: return red
+            case .behind: return orange
+            case .onTrack: return yellow
+            case .ahead: return green
             }
         }
     }
 
     var statusCaption: NSAttributedString {
-        let font = NSFont.monospacedDigitSystemFont(ofSize: 7, weight: .medium)
-        let ink = planColor(text: true)
-        let caption = NSMutableAttributedString(
-            string: weekly.map { percent(spent) + " / " + percent($0.limitToday) } ?? summary,
-            attributes: [.font: font, .foregroundColor: ink])
-        if let weekly {
-            let left = (weekly.today / 100).formatted(.percent.precision(.fractionLength(0...2))
-                .sign(strategy: .always(includingZero: false)))
-            caption.append(NSAttributedString(string: " (" + left + ")",
-                                              attributes: [.font: font, .foregroundColor: NSColor.labelColor]))
-        }
-        return caption
+        NSAttributedString(string: advice, attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 7, weight: .semibold),
+            .foregroundColor: planColor(text: true)
+        ])
     }
 
     var statusWidth: CGFloat { max(66, ceil(statusCaption.size().width)) }
@@ -117,7 +95,8 @@ extension DailyBudget {
         let width = max(statusWidth, usage?.size.width ?? 0)
         let color = planColor()
         let meter = MenuBarPresentation.meter(width: width, fraction: meterFraction, color: color,
-                                              font: font, marker: planMarker, extraColor: color)
+                                              font: font, marker: planMarker,
+                                              overrun: overrun > 0 ? overrun / spent : nil)
         let daily = MenuBarPresentation.statusImage(title: meter, subtitle: statusCaption, dimsTitle: false)
         guard let usage else { return daily }
         let offset = width + 12
@@ -138,9 +117,9 @@ struct DailyBudgetMenu: View {
     var body: some View {
         let budget = state.dailyBudget ?? initial
         if details {
-            BudgetDetails(budget: budget)
+            BudgetDetails(budget: budget, percent: $state.dailySettings.percent)
         } else {
-            DailyBudgetView(budget: budget, percent: $state.dailySettings.percent)
+            DailyBudgetView(budget: budget)
         }
     }
 
@@ -220,7 +199,7 @@ final class BudgetDisclosureView: NSView {
 
     override func layout() {
         super.layout()
-        // A slider change can move the current pace row into the details section.
+        // Refresh the height after a new reading or a change to the preferred budget.
         resizeToFit()
         button.frame = NSRect(x: 12, y: 0, width: bounds.width - 24, height: 26)
         if expanded {
@@ -233,54 +212,33 @@ struct DailyBudgetView: View {
     let budget: DailyBudget
     private var accent: Color { Color(nsColor: budget.planColor()) }
     private var ink: Color { Color(nsColor: budget.planColor(text: true)) }
-    @Binding var percent: Int
-
-    init(budget: DailyBudget, percent: Binding<Int>? = nil) {
-        self.budget = budget
-        _percent = percent ?? .constant(Int(budget.allowance))
-    }
-
-    var sliderValue: Binding<Double> {
-        Binding(get: { Double(percent) }, set: { value in
-            let next = Int(value.rounded())
-            if DailyBudgetSettings.range.contains(next), next != percent { percent = next }
-        })
-    }
-
     var body: some View {
         VStack(spacing: 6) {
             HStack {
-                Text("Daily budget")
-                if let day = budget.cycleDay {
-                    Text(String(format: String(localized: "Day %@"), day.formatted()))
-                        .font(.caption).foregroundStyle(.secondary)
+                if budget.deadline < budget.interval.end {
+                    Text(String(format: String(localized: "Until %@"), budget.deadline.formatted(date: .omitted, time: .shortened)))
+                } else {
+                    Text("Available today")
                 }
                 Spacer()
-                Text(budget.summary).foregroundStyle(ink)
+                Text(budget.advice).font(.system(size: 19, weight: .bold)).foregroundStyle(ink)
             }.fontWeight(.semibold)
-            HStack(spacing: 7) {
-                let range = DailyBudgetSettings.range
-                Text((Double(range.lowerBound) / 100).formatted(.percent))
-                Slider(value: sliderValue, in: Double(range.lowerBound)...Double(range.upperBound)) {
-                    Text("Daily budget")
-                }
-                .labelsHidden()
-                .controlSize(.small).tint(accent)
-                .accessibilityValue(Text((Double(percent) / 100).formatted(.percent)))
-                Text((Double(range.upperBound) / 100).formatted(.percent))
+            HStack {
+                Text(budget.partial ? budget.subtitle : String(localized: "Today’s plan"))
+                Spacer()
+                Text(budget.summary).fontWeight(.semibold)
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.system(size: 12))
             HStack(spacing: 5) {
                 Capsule().fill(accent).frame(width: 17, height: 2)
                 Text("Remaining")
-                if budget.partial { Text(budget.subtitle) }
                 Path { p in
                     p.move(to: .zero)
                     p.addLine(to: CGPoint(x: 18, y: 0))
                 }.stroke(style: StrokeStyle(lineWidth: 2, dash: [4, 3])).frame(width: 18, height: 1)
                 Text("Plan")
                 Spacer()
-                Text(budget.planLabel).fontWeight(.semibold).foregroundStyle(ink)
+                Text(budget.guidance).fontWeight(.semibold).foregroundStyle(ink)
             }.font(.caption).foregroundStyle(.secondary)
             chart
             HStack {
@@ -292,11 +250,22 @@ struct DailyBudgetView: View {
                 axisLabel(budget.noon)
             }
             .font(.caption).foregroundStyle(.secondary)
-            Divider()
+            if let target = budget.target, target > 0 {
+                HStack {
+                    Text(budget.targetLabel)
+                    Spacer()
+                    Text((budget.partial && !budget.spendingReserve ? "≤ " : "") + rate(target))
+                        .fontWeight(.semibold)
+                }
+            }
             if let outlook = budget.weekly {
-                WeeklyOutlookView(value: outlook, budget: budget)
-            } else {
-                BudgetPaceView(budget: budget)
+                Divider()
+                HStack {
+                    Text(String(format: String(localized: "Left %@"), budgetPercent(outlook.available)))
+                    Spacer()
+                    Text(String(format: String(localized: "Resets %@"),
+                                outlook.reset.formatted(.dateTime.day().month(.abbreviated).hour().minute())))
+                }.font(.caption).foregroundStyle(.secondary)
             }
         }
         .font(.system(size: 13)).monospacedDigit()
@@ -318,8 +287,11 @@ struct DailyBudgetView: View {
             let labelSize = label.measure(in: size)
             let top = ceil(labelSize.height) + 10
             let rect = CGRect(x: 5, y: top, width: size.width - 10, height: size.height - top - 5)
-            let points = budget.chartPoints().map {
+            var points = budget.chartPoints().map {
                 CGPoint(x: rect.minX + $0.x * rect.width, y: rect.maxY - $0.y * rect.height)
+            }
+            if let point = points.last {
+                points.append(CGPoint(x: rect.minX + rect.width * budget.currentX, y: point.y))
             }
             guard let first = points.first, let last = points.last else { return }
             // Reserve the space above the grid for high values. Otherwise prefer
@@ -334,9 +306,7 @@ struct DailyBudgetView: View {
                 let edge = left - 4
                 if let index = points.lastIndex(where: { $0.x <= edge }), index + 1 < points.count {
                     let a = points[index]
-                    let b = points[index + 1]
-                    let y = a.y + (b.y - a.y) * (edge - a.x) / (b.x - a.x)
-                    bottom = min(bottom, y - 6)
+                    bottom = min(bottom, a.y - 6)
                 } else {
                     bottom = min(bottom, first.y - 6)
                 }
@@ -349,7 +319,6 @@ struct DailyBudgetView: View {
             var background = context
             background.clip(to: Path(space.insetBy(dx: -4, dy: -3)), options: .inverse)
             let zero = rect.minY + rect.height * budget.allowance / budget.chartScale
-            let boundary = min(rect.maxY, rect.minY + rect.height * budget.reserveBoundary / budget.chartScale)
             let over = budget.spent >= budget.allowance
             let gridLines = over ? [rect.minY, zero] : [rect.minY, rect.midY, zero]
             for y in gridLines {
@@ -359,19 +328,19 @@ struct DailyBudgetView: View {
                 background.stroke(grid, with: .color(.secondary.opacity(0.25)), lineWidth: 1)
             }
             if over {
-                background.fill(Path(CGRect(x: rect.minX, y: zero, width: rect.width, height: boundary - zero)),
-                                with: .color(.orange.opacity(0.12)))
-                background.fill(Path(CGRect(x: rect.minX, y: boundary, width: rect.width, height: rect.maxY - boundary)),
-                                with: .color(.red.opacity(0.16)))
                 let marker = background.resolve(Text("0%").font(.system(size: 9).bold()).foregroundColor(.secondary))
                 background.draw(marker, at: CGPoint(x: rect.minX + 2, y: zero - 2), anchor: .bottomLeading)
             }
             var plan = Path()
             plan.move(to: CGPoint(x: rect.minX, y: rect.minY))
-            plan.addLine(to: CGPoint(x: rect.maxX, y: zero))
+            plan.addLine(to: CGPoint(x: rect.minX + rect.width * budget.planEndX, y: zero))
             background.stroke(plan, with: .color(.secondary), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
             var line = Path()
-            line.addLines(points)
+            line.move(to: first)
+            for (previous, point) in zip(points, points.dropFirst()) {
+                line.addLine(to: CGPoint(x: point.x, y: previous.y))
+                line.addLine(to: point)
+            }
             var area = line
             area.addLine(to: CGPoint(x: last.x, y: zero))
             area.addLine(to: CGPoint(x: first.x, y: zero))
@@ -391,6 +360,15 @@ struct DailyBudgetView: View {
                 context.fill(area, with: .color(accent.opacity(0.10)))
                 context.stroke(line, with: .color(accent), style: style)
             }
+            if !over && budget.planStatus != .onTrack {
+                let planY = last.y + rect.height * budget.planDelta / budget.chartScale
+                var gap = Path()
+                gap.move(to: last)
+                gap.addLine(to: CGPoint(x: last.x, y: planY))
+                gap.move(to: CGPoint(x: last.x - 3, y: planY))
+                gap.addLine(to: CGPoint(x: last.x + 3, y: planY))
+                background.stroke(gap, with: .color(accent), lineWidth: 1.25)
+            }
             context.fill(Path(ellipseIn: CGRect(x: last.x - 4, y: last.y - 4, width: 8, height: 8)), with: .color(accent))
             context.draw(label, at: CGPoint(x: space.midX, y: bottom), anchor: .bottom)
         }
@@ -401,172 +379,164 @@ struct DailyBudgetView: View {
 
 }
 
-extension WeeklyOutlook {
-    var reserveLabel: String {
-        (balance / 100).formatted(.percent.precision(.fractionLength(0...2))
-            .sign(strategy: .always(includingZero: false)))
-    }
-}
-
-private func percent(_ amount: Double) -> String {
+private func budgetPercent(_ amount: Double) -> String {
     (amount / 100).formatted(.percent.precision(.fractionLength(0...2)))
 }
 
-private struct BudgetPaceView: View {
-    let budget: DailyBudget
-    private var ink: Color { Color(nsColor: budget.planColor(text: true)) }
-
-    private func rate(_ value: Double?, upperBound: Bool = false) -> some View {
-        Text(value.map {
-            (upperBound ? "≤ " : "") + String(format: String(localized: "%@ pp/h"), $0.formatted(.number.precision(.fractionLength(2))))
-        } ?? "…").fontWeight(.semibold)
-    }
-
-    var current: some View {
-        HStack {
-            Text("Current pace")
-            if budget.paceTooFast { Text("Too fast").font(.caption.bold()) }
-            Spacer()
-            rate(budget.pace)
-        }
-        .foregroundStyle(budget.paceTooFast ? ink : Color.primary)
-    }
-
-    var body: some View {
-        if budget.weekly?.needsReduction != false { current }
-        HStack {
-            Text(budget.targetLabel)
-            Spacer()
-            rate(budget.target, upperBound: budget.partial)
-        }
-        HStack {
-            Text("Lasts until")
-            Spacer()
-            Text(budget.forecast).bold()
-        }.foregroundStyle(ink)
-    }
+private func rate(_ value: Double) -> String {
+    String(format: String(localized: "%@ pp/h"), value.formatted(.number.precision(.fractionLength(2))))
 }
 
-private struct WeeklyOutlookView: View {
-    let value: WeeklyOutlook
-    let budget: DailyBudget
-
-    private var countdown: String {
-        let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = [.day, .hour, .minute]
-        formatter.maximumUnitCount = 2
-        formatter.unitsStyle = .abbreviated
-        return formatter.string(from: max(60, value.reset.timeIntervalSince(budget.now))) ?? ""
-    }
-
-    var body: some View {
-        VStack(spacing: 6) {
-            HStack {
-                if budget.spent > budget.allowance {
-                    Text("Over budget")
-                    Spacer()
-                    Text((budget.partial ? "≥ " : "") + percent(budget.spent - budget.allowance))
-                        .foregroundStyle(Color(nsColor: budget.planColor(text: true)))
-                } else {
-                    Text("Daily budget left")
-                    Spacer()
-                    Text((budget.partial && budget.remaining > 0 ? "≤ " : "") + percent(budget.remaining))
-                }
-            }
-            HStack {
-                Text("Weekly reserve")
-                Spacer()
-                Text((budget.partial && budget.remaining > 0 ? "≥ " : "") + value.reserveLabel)
-                    .foregroundStyle(value.balance < 0 ? Color.red : Color.primary)
-            }
-            HStack {
-                if value.reset < budget.interval.end {
-                    Text(String(format: String(localized: "Until %@"), value.reset.formatted(date: .omitted, time: .shortened)))
-                } else {
-                    Text("Available today")
-                }
-                Spacer()
-                Text(percent(value.today))
-                    .foregroundStyle(value.today > 0 ? Color.primary : Color.red)
-            }
-            .font(.system(size: 15, weight: .bold))
-            .padding(.horizontal, 9).padding(.vertical, 7)
-            .background(.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-            if value.hasShortfall {
-                HStack {
-                    Text("Daily from tomorrow")
-                    Spacer()
-                    Text("≈ " + percent(value.perDay)).bold()
-                }.foregroundStyle(.red)
-            } else if value.needsReduction {
-                HStack {
-                    Text("Suggested per day")
-                    Spacer()
-                    Text("≈ " + percent(value.recommendedDaily)).bold()
-                }.foregroundStyle(Color(nsColor: budget.planColor(text: true)))
-            } else {
-                BudgetPaceView(budget: budget).current
-            }
-            Divider()
-            HStack {
-                Text(String(format: String(localized: "Left %@"), percent(value.available)))
-                Spacer()
-                Text("Until reset")
-                Text(countdown)
-            }.font(.caption).foregroundStyle(.secondary)
-            .help(value.reset.formatted(date: .abbreviated, time: .shortened))
-        }
-    }
+private func signedPoints(_ amount: Double) -> String {
+    let sign = amount < 0 ? "−" : (amount > 0 ? "+" : "")
+    let magnitude = abs(amount)
+    let value = magnitude > 0 && magnitude < 0.01
+        ? "<" + 0.01.formatted() : magnitude.formatted(.number.precision(.fractionLength(0...2)))
+    return sign + value
 }
 
-private struct BudgetDetails: View {
+struct BudgetDetails: View {
     let budget: DailyBudget
+    @Binding var percent: Int
+
+    init(budget: DailyBudget, percent: Binding<Int>? = nil) {
+        self.budget = budget
+        _percent = percent ?? .constant(Int(budget.preferred))
+    }
+
+    var sliderValue: Binding<Double> {
+        Binding(get: { Double(percent) }, set: { value in
+            let next = Int(value.rounded())
+            if DailyBudgetSettings.range.contains(next), next != percent { percent = next }
+        })
+    }
 
     var body: some View {
         VStack(spacing: 7) {
-            BudgetPaceView(budget: budget)
+            HStack {
+                Text("Preferred daily budget")
+                Spacer()
+                Text(budgetPercent(Double(percent))).fontWeight(.semibold)
+            }
+            HStack(spacing: 7) {
+                let range = DailyBudgetSettings.range
+                Text((Double(range.lowerBound) / 100).formatted(.percent))
+                Slider(value: sliderValue, in: Double(range.lowerBound)...Double(range.upperBound)) {
+                    Text("Daily budget")
+                }
+                .labelsHidden()
+                .controlSize(.small)
+                .accessibilityValue(Text((Double(percent) / 100).formatted(.percent)))
+                Text((Double(range.upperBound) / 100).formatted(.percent))
+            }
+            .font(.caption).foregroundStyle(.secondary)
             if let week = budget.weekly {
                 Divider()
-                HStack {
-                    Text("Total today")
-                    Spacer()
-                    Text((budget.partial ? "≥ " : "") + percent(week.limitToday)).bold()
-                }
-                HStack {
-                    Text("Reserved for later")
-                    Spacer()
-                    Text(percent(week.futureCost))
-                }
-                Divider()
-                HStack {
-                    Text("Scheduled reset")
-                    Spacer()
-                    Text(week.reset.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute()))
-                }
-                HStack {
-                    Text("At average pace")
-                    Spacer()
-                    Text(week.exhaustion.map { end in
-                        end >= week.reset ? String(localized: "Until reset") :
-                            "≈ " + end.formatted(.dateTime.weekday(.abbreviated).hour().minute())
-                    } ?? (week.projectedBalance == nil ? "…" : String(localized: "Until reset")))
-                }.foregroundStyle(.secondary)
-                HStack {
-                    Text("Projected at reset")
-                    Spacer()
-                    if let balance = week.projectedBalance {
-                        Text("≈ " + (balance / 100).formatted(.percent.precision(.fractionLength(0...2))
-                            .sign(strategy: .always(includingZero: false))))
-                            .foregroundStyle(balance < 0 ? Color.red : Color.primary)
-                    } else {
-                        Text("…")
+                ForEach(week.days) { day in
+                    let today = day.id == week.days.first?.id
+                    HStack(spacing: 6) {
+                        Text(day.date, format: .dateTime.day().month(.abbreviated))
+                        if today {
+                            Text(budget.spendingReserve ? String(localized: "Reserve available") : String(localized: "Remaining"))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                        Capsule().fill(.secondary.opacity(0.18))
+                            .frame(width: 64, height: 5)
+                            .overlay(alignment: .leading) {
+                                Capsule().fill(today ? Color(nsColor: budget.planColor()) : Color.secondary)
+                                    .frame(width: 64 * day.fraction)
+                                    .opacity(today ? 1 : 0.65)
+                            }
+                            .accessibilityHidden(true)
+                        let bound = today && budget.partial && !budget.spendingReserve ? "≤ " : ""
+                        Text(bound + budgetPercent(day.amount))
+                            .frame(minWidth: 60, alignment: .trailing)
+                            .fontWeight(today ? .semibold : .regular)
                     }
-                }.fontWeight(.semibold)
+                    .accessibilityElement(children: .combine)
+                }
+                if week.balance > 0 && !budget.spendingReserve {
+                    HStack {
+                        Text("Weekly reserve")
+                        Spacer()
+                        Text(budgetPercent(week.balance))
+                    }
+                }
+            }
+            HStack {
+                Text("Current pace")
+                Spacer()
+                Text(budget.pace.map(rate) ?? "…")
+            }.font(.caption).foregroundStyle(.secondary)
+            if let week = budget.weekly, week.futureWeight > 0, week.available > 0 {
+                BudgetPreview(budget: budget, week: week)
+                    .id(week.dailyPlan)
             }
         }
         .font(.system(size: 13)).monospacedDigit()
         .frame(minWidth: 278, maxWidth: .infinity)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 14).padding(.top, 5).padding(.bottom, 10)
+    }
+}
+
+private struct BudgetPreview: View {
+    let budget: DailyBudget
+    let week: WeeklyOutlook
+    @State private var selection: Double?
+
+    var body: some View {
+        let extra = min(week.available, selection ?? budget.remaining)
+        let projection = week.projection(extra: extra)
+        let toGoal = min(week.available, max(0, budget.preferred - budget.spent))
+        VStack(spacing: 4) {
+            HStack {
+                Text("What if I use more today?")
+                Spacer()
+                Text(budgetPercent(extra)).fontWeight(.semibold)
+            }
+            Slider(value: Binding(get: { extra }, set: { selection = $0 }), in: 0...week.available) {
+                Text("What if I use more today?")
+            }
+            .labelsHidden().controlSize(.small)
+            .accessibilityValue(Text(budgetPercent(extra)))
+            HStack {
+                Button("Stop now") { selection = 0 }
+                Spacer()
+                Button("Plan") { selection = nil }
+                Spacer()
+                if toGoal > 0 && budget.preferred - budget.spent <= week.available {
+                    Button(String(format: String(localized: "Up to %@"), budgetPercent(budget.preferred))) {
+                        selection = toGoal
+                    }
+                }
+            }.buttonStyle(.link).font(.caption)
+            VStack(alignment: .leading, spacing: 2) {
+                if projection.borrowed >= 0.005 {
+                    let points = projection.borrowed.formatted(.number.precision(.fractionLength(0...2)))
+                    Text(String(format: String(localized: "%@ pp borrowed"), points))
+                } else if projection.spare >= 0.005 {
+                    Text(String(format: String(localized: "%@ spare"), budgetPercent(projection.spare)))
+                } else {
+                    Text("No borrowing")
+                }
+                HStack {
+                    if week.futureWeight < 1 {
+                        let end = week.reset.formatted(.dateTime.day().month(.abbreviated).hour().minute())
+                        Text(String(format: String(localized: "Until %@"), end))
+                        Spacer()
+                        Text(budgetPercent(projection.perDay * week.futureWeight))
+                    } else {
+                        Text("Daily from tomorrow")
+                        Spacer()
+                        Text("≈ " + budgetPercent(projection.perDay)).fontWeight(.semibold)
+                    }
+                }
+            }.font(.caption)
+        }
+        .font(.system(size: 12))
+        .padding(8)
+        .background(.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 8))
     }
 }

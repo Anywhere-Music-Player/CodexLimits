@@ -77,7 +77,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         if let daily = state.dailyBudget {
             let budget = DailyBudgetMenu(state: state, initial: daily)
             menu.addItem(budget.menuItem())
-            if daily.weekly != nil { menu.addItem(budget.detailsItem()) }
+            menu.addItem(budget.detailsItem())
             menu.addItem(.separator())
         }
         MenuBarPresentation.resetCreditsSection(
@@ -379,9 +379,26 @@ enum MenuBarPresentation {
     }
 
     static func meter(width: CGFloat, fraction: CGFloat, color: NSColor, font: NSFont,
-                      marker: CGFloat? = nil, extraColor: NSColor = .systemRed) -> NSAttributedString {
+                      marker: CGFloat? = nil, overrun: CGFloat? = nil) -> NSAttributedString {
         let attachment = NSTextAttachment()
         attachment.image = NSImage(size: NSSize(width: width, height: 5), flipped: false) { rect in
+            if let overrun {
+                // Mirror the chart's step below zero without another number.
+                let x = width - max(5, width * overrun)
+                NSColor.secondaryLabelColor.setFill()
+                NSBezierPath(roundedRect: NSRect(x: 0, y: 3, width: x, height: 2),
+                             xRadius: 1, yRadius: 1).fill()
+                color.setStroke()
+                let step = NSBezierPath()
+                step.move(to: NSPoint(x: x, y: 4))
+                step.line(to: NSPoint(x: x, y: 1))
+                step.line(to: NSPoint(x: width - 1, y: 1))
+                step.lineWidth = 2
+                step.lineJoinStyle = .round
+                step.lineCapStyle = .round
+                step.stroke()
+                return true
+            }
             NSColor.labelColor.withAlphaComponent(0.18).setFill()
             let track = NSBezierPath(roundedRect: rect, xRadius: 2.5, yRadius: 2.5)
             track.fill()
@@ -396,13 +413,9 @@ enum MenuBarPresentation {
                 )).fill()
             }
             if let marker {
-                let x = rect.minX + marker * rect.width
-                if fraction > marker {
-                    extraColor.setFill()
-                    NSRect(x: x, y: rect.minY, width: (fraction - marker) * rect.width, height: rect.height).fill()
-                }
+                let x = min(rect.maxX - 1, max(rect.minX, rect.minX + rect.width * marker - 0.5))
                 NSColor.labelColor.setFill()
-                NSRect(x: x - 0.5, y: rect.minY, width: 1, height: rect.height).fill()
+                NSRect(x: x, y: rect.minY, width: 1, height: rect.height).fill()
             }
             return true
         }
