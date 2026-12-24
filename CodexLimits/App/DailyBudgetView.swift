@@ -45,7 +45,7 @@ extension DailyBudget {
     }
 
     var accessibilityLabel: String {
-        var parts = [String(localized: "Available today"), advice, summary, chartLabel, guidance]
+        var parts = [String(localized: "Available today"), advice, String(localized: "Used today"), summary, chartLabel, guidance]
         if partial { parts.append(subtitle) }
         if let target, target > 0 { parts += [targetLabel, rate(target)] }
         return parts.joined(separator: ", ")
@@ -224,7 +224,8 @@ struct DailyBudgetView: View {
                 Text(budget.advice).font(.system(size: 19, weight: .bold)).foregroundStyle(ink)
             }.fontWeight(.semibold)
             HStack {
-                Text(budget.partial ? budget.subtitle : String(localized: "Today’s plan"))
+                Text("Used today")
+                if budget.partial { Text(budget.subtitle).font(.caption).foregroundStyle(.secondary) }
                 Spacer()
                 Text(budget.summary).fontWeight(.semibold)
             }
@@ -238,7 +239,8 @@ struct DailyBudgetView: View {
                 }.stroke(style: StrokeStyle(lineWidth: 2, dash: [4, 3])).frame(width: 18, height: 1)
                 Text("Plan")
                 Spacer()
-                Text(budget.guidance).fontWeight(.semibold).foregroundStyle(ink)
+                Text(budget.guidance).fontWeight(.semibold)
+                    .foregroundStyle(budget.paceTooFast && !budget.spendingReserve ? Color.red : ink)
             }.font(.caption).foregroundStyle(.secondary)
             chart
             HStack {
@@ -258,6 +260,8 @@ struct DailyBudgetView: View {
                         .fontWeight(.semibold)
                 }
             }
+            Divider()
+            UsageHistoryChart(days: budget.usage)
             if let outlook = budget.weekly {
                 Divider()
                 HStack {
@@ -377,6 +381,50 @@ struct DailyBudgetView: View {
         .accessibilityLabel(budget.accessibilityLabel)
     }
 
+}
+
+private struct UsageHistoryChart: View {
+    let days: [DailyUsage]
+
+    private func barColor(_ day: DailyUsage) -> Color {
+        switch day.status {
+        case .under: return .green
+        case .met: return .yellow
+        case .over: return .red
+        case .unknown: return .secondary.opacity(0.55)
+        }
+    }
+
+    var body: some View {
+        let peak = max(1, days.compactMap(\.amount).max() ?? 0)
+        VStack(alignment: .leading, spacing: 5) {
+            Text("Daily usage").font(.system(size: 12, weight: .semibold))
+            HStack(alignment: .bottom, spacing: 0) {
+                ForEach(days) { day in
+                    let today = day.date == days.last?.date
+                    let label = day.amount.map { (day.partial ? "≥" : "") + budgetPercent($0) }
+                    VStack(spacing: 3) {
+                        Text(label ?? "–").fontWeight(.medium)
+                            .lineLimit(1).minimumScaleFactor(0.72)
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(barColor(day))
+                            .frame(width: 19, height: max(2, 36 * (day.amount ?? 0) / peak))
+                            .opacity(day.amount == nil ? 0 : 1)
+                        Text(day.date, format: .dateTime.weekday(.abbreviated))
+                            .fontWeight(today ? .bold : .regular)
+                            .foregroundStyle(today ? Color.primary : Color.secondary)
+                    }
+                    .frame(width: 39, height: 68, alignment: .bottom)
+                    .help(day.plan.map { String(localized: "Plan") + " " + budgetPercent($0) } ?? "")
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(day.date.formatted(.dateTime.month().day()) + ", " +
+                                        (label ?? String(localized: "No data")))
+                }
+            }
+            .font(.system(size: 10))
+            .frame(width: 278)
+        }
+    }
 }
 
 private func budgetPercent(_ amount: Double) -> String {

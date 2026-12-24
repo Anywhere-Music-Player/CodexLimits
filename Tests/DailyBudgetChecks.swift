@@ -377,6 +377,18 @@ enum DailyBudgetChecks {
                 }
             }
         }
+        record(17 + 41.0 / 60, 75, reset: almostThreeDays)
+        let burst = read(17 + 41.0 / 60)!
+        precondition(burst.planStatus == .ahead && burst.guidance == "Slow down")
+        precondition(burst.usage.last?.plan == burst.allowance)
+        precondition(burst.spent == 3 && abs(burst.paceRemaining - 6.34) < 0.005)
+        if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
+            let renderer = ImageRenderer(content: DailyBudgetView(budget: burst)
+                .background(Color(white: 0.11)).environment(\.colorScheme, .dark))
+            renderer.scale = 2
+            try NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])!
+                .write(to: URL(fileURLWithPath: output).appendingPathComponent("burst.png"))
+        }
         record(18, 76, reset: almostThreeDays)
         precondition(abs(read(18)!.paceRemaining - 5.33766) < 0.00001)
         // Both halves keep their width when the reserve starts filling.
@@ -494,6 +506,42 @@ enum DailyBudgetChecks {
                 }
             }
         }
+        history.clear()
+        for index in 0...7 {
+            history.settings.percent = index == 7 ? 10 : 5
+            let hour = Double(index * 24)
+            let base = Double(index * (index + 1) / 2)
+            record(hour, base, reset: 240)
+            record(hour + 23.95, base + Double(index + 1), reset: 240)
+        }
+        let past = DailyHistory(defaults: defaults).budget(at: time(191.95), calendar: calendar)!
+        precondition(past.usage.compactMap(\.amount) == [2, 3, 4, 5, 6, 7, 8])
+        precondition(past.usage.allSatisfy { !$0.partial })
+        precondition(past.accessibilityLabel.contains("Used today"))
+        precondition(past.usage.map(\.status) == [.under, .under, .under, .met, .over, .over, .under])
+        precondition(past.usage[4].plan == 5 && past.usage.last?.plan == 10)
+        precondition(DailyUsage(date: day, amount: 4, partial: true, plan: 5).status == .unknown)
+        precondition(DailyUsage(date: day, amount: 6, partial: true, plan: 5).status == .over)
+        precondition(DailyUsage(date: day, amount: 6, partial: false).status == .unknown)
+        history.settings.percent = 13
+        if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
+            let renderer = ImageRenderer(content: DailyBudgetView(budget: past)
+                .background(Color(white: 0.11)).environment(\.colorScheme, .dark))
+            renderer.scale = 2
+            try NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])!
+                .write(to: URL(fileURLWithPath: output).appendingPathComponent("seven-days.png"))
+        }
+        history.clear()
+        record(5, 90, reset: 12)
+        record(11, 95, reset: 12)
+        record(13, 2, reset: 180)
+        record(48, 10, reset: 180)
+        let gap = read(48)!.usage
+        precondition(gap[4].amount == 7 && gap[4].partial)
+        precondition(gap[5].amount == nil && gap[6].amount == 0)
+        history.clear()
+        record(48, 10, reset: 180)
+        precondition(read(48)!.usage.dropLast().allSatisfy { $0.amount == nil })
         print("Passed weekly outlook and daily budget checks")
     }
 }

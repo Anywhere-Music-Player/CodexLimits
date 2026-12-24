@@ -17,7 +17,28 @@ struct DailyBudgetSettings: Codable, Equatable {
     }
 }
 
+struct DailyUsage: Codable, Identifiable {
+    let date: Date
+    let amount: Double?
+    let partial: Bool
+    var plan: Double? = nil
+    var id: Date { date }
+
+    enum Status { case under, met, over, unknown }
+
+    var status: Status {
+        guard let amount, let plan else { return .unknown }
+        // Compare at the precision shown in the menu.
+        let difference = (amount * 100).rounded() - (plan * 100).rounded()
+        if difference > 0 { return .over }
+        if partial { return .unknown }
+        return difference == 0 ? .met : .under
+    }
+}
+
 final class DailyHistory {
+    private static let totalsKey = "daily_totals_v1"
+    private var totals: [DailyUsage]
     private static let settingsKey = "daily_schedule_v1"
     private static let historyKey = "daily_samples_v1"
     private let defaults: UserDefaults
@@ -26,6 +47,7 @@ final class DailyHistory {
         let used: Double
         let reset: Date?
         var refill: Date?
+        var preferred: Int?
 
         func crossedReset(since prior: Sample) -> Bool {
             if used == 0 && prior.used > 0 { return true }
@@ -35,7 +57,14 @@ final class DailyHistory {
     }
     private var samples: [Sample]
     var settings: DailyBudgetSettings {
-        didSet { defaults.set(try? JSONEncoder().encode(settings), forKey: Self.settingsKey) }
+        didSet {
+            defaults.set(try? JSONEncoder().encode(settings), forKey: Self.settingsKey)
+            if oldValue.percent != settings.percent, let last = samples.last,
+               Calendar.current.isDateInToday(last.date) {
+                samples[samples.count - 1].preferred = settings.percent
+                defaults.set(try? JSONEncoder().encode(samples), forKey: Self.historyKey)
+            }
+        }
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -43,12 +72,19 @@ final class DailyHistory {
         settings = defaults.data(forKey: Self.settingsKey).flatMap {
             try? JSONDecoder().decode(DailyBudgetSettings.self, from: $0)
         } ?? DailyBudgetSettings()
+        totals = defaults.data(forKey: Self.totalsKey).flatMap {
+            try? JSONDecoder().decode([DailyUsage].self, from: $0)
+        } ?? []
         samples = defaults.data(forKey: Self.historyKey).flatMap {
             try? JSONDecoder().decode([Sample].self, from: $0)
         } ?? []
+        // Recover completed days still present in the pre-upgrade sample buffer.
+        if let last = samples.last { archive(before: last, calendar: .current) }
     }
 
     func clear() {
+        totals.removeAll()
+        defaults.removeObject(forKey: Self.totalsKey)
         samples.removeAll()
         defaults.removeObject(forKey: Self.historyKey)
     }
@@ -59,7 +95,7 @@ final class DailyHistory {
               (0...100).contains(window.usedPercent),
               snapshot.fetchedAt > (samples.last?.date ?? .distantPast) else { return }
         let date = snapshot.fetchedAt
-        var sample = Sample(date: date, used: window.usedPercent, reset: window.resetAt)
+        var sample = Sample(date: date, used: window.usedPercent, reset: window.resetAt, preferred: settings.percent)
         if let previous = samples.last {
             sample.refill = previous.refill
             if sample.crossedReset(since: previous) {
@@ -70,18 +106,47 @@ final class DailyHistory {
                 }
             }
         }
+        if let previous = samples.last, !Calendar.current.isDate(previous.date, inSameDayAs: date) {
+            archive(before: sample, calendar: .current)
+        }
         samples.removeAll { date.timeIntervalSince($0.date) > 50 * 3600 }
         samples.append(sample)
         defaults.set(try? JSONEncoder().encode(samples), forKey: Self.historyKey)
     }
 
-    func budget(at now: Date, calendar: Calendar = .current, lastRefill: Date? = nil) -> DailyBudget? {
-        guard settings.enabled, let last = samples.last, last.date <= now,
-              now.timeIntervalSince(last.date) < 600,
-              let interval = calendar.dateInterval(of: .day, for: now),
-              let index = samples.firstIndex(where: { $0.date >= interval.start }) else { return nil }
-        let first = samples[index]
-        let prior = samples[..<index].last
+    // Close each day on the next reading, even if the Mac slept through midnight.
+    private func archive(before next: Sample, calendar: Calendar) {
+        let today = calendar.startOfDay(for: next.date)
+        guard let cutoff = calendar.date(byAdding: .day, value: -6, to: today) else { return }
+        totals.removeAll { $0.date < cutoff || $0.date >= today }
+        var start = samples.startIndex
+        while start < samples.endIndex, samples[start].date < today,
+              let interval = calendar.dateInterval(of: .day, for: samples[start].date) {
+            let end = samples[start...].firstIndex { $0.date >= interval.end } ?? samples.endIndex
+            defer { start = end }
+            guard interval.start >= cutoff, !totals.contains(where: { $0.date == interval.start }) else { continue }
+            let points = readings(samples[start..<end], interval: interval)
+            let last = samples[end - 1]
+            let after = end < samples.endIndex ? samples[end] : next
+            let reset = after.crossedReset(since: last)
+            let gap = after.date.timeIntervalSince(last.date) > 360
+            let unknownEnd = gap && (reset || after.used != last.used)
+            // An exact midnight reading is the baseline for the new day.
+            let extra = after.date == interval.end && !gap && !reset ? max(0, after.used - last.used) : 0
+            let plan = last.preferred.map { preferred in
+                WeeklyOutlook(now: last.date, measured: last.date, reset: last.reset,
+                              used: last.used, spent: points.last!.spent,
+                              target: Double(preferred), calendar: calendar)?.dailyPlan ?? Double(preferred)
+            }
+            totals.append(DailyUsage(date: interval.start, amount: points.last!.spent + extra,
+                                     partial: points[0].date > interval.start || unknownEnd, plan: plan))
+        }
+        defaults.set(try? JSONEncoder().encode(totals), forKey: Self.totalsKey)
+    }
+
+    private func readings(_ day: ArraySlice<Sample>, interval: DateInterval) -> [DailyBudget.Point] {
+        let first = day[day.startIndex]
+        let prior = samples[..<day.startIndex].last
         var points: [DailyBudget.Point] = []
         var spent = 0.0
         // A gap spanning midnight cannot be attributed to one day if usage changed.
@@ -96,10 +161,30 @@ final class DailyHistory {
             spent = first.used
         }
         if first.date > interval.start { points.append(.init(date: first.date, spent: spent)) }
-        let day = samples[index...]
         for (previous, sample) in zip(day, day.dropFirst()) {
             spent += sample.crossedReset(since: previous) ? sample.used : max(0, sample.used - previous.used)
             points.append(.init(date: sample.date, spent: spent))
+        }
+        return points
+    }
+
+    func budget(at now: Date, calendar: Calendar = .current, lastRefill: Date? = nil) -> DailyBudget? {
+        guard settings.enabled, let last = samples.last, last.date <= now,
+              now.timeIntervalSince(last.date) < 600,
+              let interval = calendar.dateInterval(of: .day, for: now),
+              let index = samples.firstIndex(where: { $0.date >= interval.start }) else { return nil }
+        let points = readings(samples[index...], interval: interval)
+        let spent = points.last!.spent
+        let weekly = WeeklyOutlook(now: now, measured: last.date, reset: last.reset,
+                                   used: last.used, spent: spent, target: Double(settings.percent), calendar: calendar)
+        let usage = (-6...0).compactMap { offset -> DailyUsage? in
+            guard let date = calendar.date(byAdding: .day, value: offset, to: interval.start) else { return nil }
+            if offset == 0 {
+                return DailyUsage(date: date, amount: spent, partial: points[0].date > interval.start,
+                                  plan: weekly?.dailyPlan ?? Double(settings.percent))
+            }
+            return totals.first { calendar.isDate($0.date, inSameDayAs: date) }
+                ?? DailyUsage(date: date, amount: nil, partial: false)
         }
         let refillDate = [last.refill, lastRefill].compactMap { $0 }.max()
         let cycleDay = refillDate.flatMap { refill -> Int? in
@@ -108,12 +193,10 @@ final class DailyHistory {
                                                      to: interval.start).day else { return nil }
             return days + 1
         }
-        return DailyBudget(interval: interval, points: points, now: now,
+        return DailyBudget(interval: interval, points: points, usage: usage, now: now,
                            preferred: Double(settings.percent), cycleDay: cycleDay,
                            noon: calendar.date(bySettingHour: 12, minute: 0, second: 0, of: now) ?? interval.start,
-                           weekly: WeeklyOutlook(now: now, measured: last.date, reset: last.reset,
-                                                 used: last.used, spent: spent,
-                                                 target: Double(settings.percent), calendar: calendar))
+                           weekly: weekly)
     }
 }
 
@@ -124,6 +207,7 @@ struct DailyBudget {
     }
     let interval: DateInterval
     let points: [Point]
+    let usage: [DailyUsage]
     let now: Date
     let preferred: Double
     let cycleDay: Int?
