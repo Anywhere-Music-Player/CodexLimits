@@ -9,7 +9,7 @@ CodexLimits is a macOS menu bar app and WidgetKit extension that display ChatGPT
 - Keep the project Codex-only.
 - Do not add Claude, Copilot, Wake Up, Sparkle, ccusage, or external update systems.
 - Keep source code and documentation in English.
-- Preserve localization resources and add new UI strings to every supported localization.
+- Keep the app and widget English-only. Use English for all string catalog entries.
 - Keep the refresh choices limited to 1, 2, 3, and 5 minutes.
 
 ## Structure
