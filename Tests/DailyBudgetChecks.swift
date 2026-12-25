@@ -257,7 +257,7 @@ enum DailyBudgetChecks {
         record(refill, 0, reset: refill + 168)
         let freshDay = read(refill)!
         precondition(freshDay.spent == 0 && freshDay.paceRemaining == 13 && freshDay.pace == nil)
-        precondition(freshDay.planFraction == 0 && freshDay.planMarker == 1 && !freshDay.partial)
+        precondition(freshDay.planFraction == 0 && freshDay.planMarker == nil && !freshDay.partial)
         precondition(freshDay.usage.last?.amount == 2 && freshDay.usageLabel == "Used since reset")
         precondition(abs(freshDay.weekly!.balance - 8.56) < 0.005)
         record(65.0 / 60, 0, reset: refill + 168)
@@ -272,7 +272,7 @@ enum DailyBudgetChecks {
         precondition(resumed.paceTooFast && resumed.signal.color == "green")
         BudgetDiagnostics.record(resumed, visible: true, defaults: defaults)
         let report = try JSONSerialization.jsonObject(with: defaults.data(forKey: BudgetDiagnostics.key)!) as! [String: Any]
-        precondition(report["color"] as? String == "green" && report["spent"] as? Double == 1)
+        precondition(report["markerVisible"] as? Bool == false && report["color"] as? String == "green" && report["spent"] as? Double == 1)
         BudgetDiagnostics.record(nil, visible: false, defaults: defaults)
         precondition(defaults.data(forKey: BudgetDiagnostics.key) == nil)
         precondition(example.signal == .slowDown && example.signal.color == "red")
@@ -349,7 +349,7 @@ enum DailyBudgetChecks {
         record(0.6, 57, reset: deadline)
         let critical = read(0.6)!
         precondition(critical.planStatus == .behind && critical.weekly!.balance < 0)
-        precondition(critical.meterFraction < critical.planMarker!)
+        precondition(critical.planMarker == nil && critical.signal == .starting)
         precondition(abs(critical.weekly!.today - 10) < 0.005)
         precondition(abs(critical.depletion!.timeIntervalSince(time(6.6))) < 10)
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
@@ -387,8 +387,7 @@ enum DailyBudgetChecks {
             precondition(outlook.days[1].fraction == 1 && outlook.days[2].fraction < 1)
             let label = 0.0734.formatted(.percent.precision(.fractionLength(2)))
             precondition(current.statusCaption.string == label && current.advice == label)
-            precondition(abs(current.planMarker! - (1 - hour / 24) * current.planWidth) < 1e-9)
-            precondition(abs((current.meterFraction - current.planMarker!) * current.preferred - current.planDelta) < 1e-9)
+            precondition(current.planMarker == nil && current.adjusted)
             precondition(abs(current.allowance - 9.33766) < 0.00001)
             precondition(abs(current.chartPoints().last!.y * current.planWidth - current.meterFraction) < 1e-9)
             if hour > 16 && hour < 17 {
@@ -446,6 +445,35 @@ enum DailyBudgetChecks {
                 }
             }
         }
+        history.clear()
+        record(0, 72, reset: almostThreeDays)
+        record(3, 74, reset: almostThreeDays)
+        record(4, 74, reset: almostThreeDays)
+        let warning = read(4)!
+        precondition(warning.signal == .abovePlan && warning.adjusted)
+        precondition(abs(warning.planMarker! - (1 - 4.0 / 24) * warning.planWidth) < 1e-9)
+        record(5, 76, reset: almostThreeDays)
+        let risk = read(5)!
+        precondition(risk.signal == .highRisk && risk.planMarker != nil)
+        record(6, 83, reset: almostThreeDays)
+        let over = read(6)!
+        precondition(over.overrun > 0 && over.adjusted && over.planMarker != nil)
+        if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
+            for dark in [true, false] {
+                NSAppearance(named: dark ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance {
+                    let panel = VStack(spacing: 6) {
+                        ForEach([freshDay, resumed, adjusted, warning, risk, over], id: \.now) { sample in
+                            Image(nsImage: sample.statusImage(beside: nil, textSize: .small))
+                        }
+                    }.padding(8).background(Color(white: dark ? 0.11 : 0.98))
+                        .environment(\.colorScheme, dark ? .dark : .light)
+                    let renderer = ImageRenderer(content: panel)
+                    renderer.scale = 4
+                    try! NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])!
+                        .write(to: URL(fileURLWithPath: output).appendingPathComponent("markers-\(dark).png"))
+                }
+            }
+        }
         // Both halves keep their width when the reserve starts filling.
         history.clear()
         record(0, 32)
@@ -455,7 +483,7 @@ enum DailyBudgetChecks {
             let day = read(hour)!
             let label = [11: "2%", 15: "1% spare", 16: "Pause today", 17: "Pause today"][spent]!
             precondition(day.statusCaption.string == label && label == day.advice)
-            precondition((day.planMarker == nil) == (spent >= 13))
+            precondition(abs(day.planMarker! - (1 - hour / 24)) < 1e-9)
             precondition(day.meterFraction == max(0, 13 - Double(spent)) / 13)
             precondition(day.statusWidth == 66 && !day.adjusted && day.planWidth == 1)
             for dark in [true, false] {
@@ -515,7 +543,7 @@ enum DailyBudgetChecks {
         record(0, 40, reset: 18)
         record(9, 46.5, reset: 18)
         precondition(read(9)!.planEndX == 0.75 && read(9)!.planStatus == .onTrack)
-        precondition(read(9)!.planMarker == read(9)!.meterFraction)
+        precondition(read(9)!.planMarker == nil)
         history.clear()
         record(0, 100, reset: 48)
         precondition(read(0)!.planStatus == .exhausted && read(0)!.chartPoints()[0].y.isFinite)

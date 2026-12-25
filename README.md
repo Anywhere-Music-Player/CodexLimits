@@ -17,7 +17,7 @@
 
 **Available today** tells you how much more you can spend while keeping your daily target for the days after today. It already includes your weekly reserve. Set **Daily budget** with the slider from 1% to 100% in one-point steps. The default is **13%**.
 
-The daily meter reads **spent / daily ceiling (+available today)**. The tick marks your target when you have extra room. Spending beyond the tick fills the reserve segment in red. If the next reset is unknown, the meter shows spending against your daily target alone.
+The daily meter shows the remaining share of your preferred budget. Hatching marks the portion unavailable under the weekly plan. The vertical tick shows the planned remaining amount when the meter is yellow, orange or red. It disappears when the meter turns green.
 
 <p align="center">
   <picture>

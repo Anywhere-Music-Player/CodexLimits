@@ -63,7 +63,11 @@ extension DailyBudget {
 
     // The meter shows remaining budget, so the plan marker moves left over time.
     var planMarker: CGFloat? {
-        remaining > 0 ? (1 - planFraction) * planWidth : nil
+        switch signal {
+        case .starting, .onTrack, .belowPlan: return nil
+        case .abovePlan, .highRisk, .slowDown, .exhausted:
+            return (1 - planFraction) * planWidth
+        }
     }
 
     func planColor(text: Bool = false) -> NSColor {

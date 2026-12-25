@@ -383,9 +383,16 @@ enum MenuBarPresentation {
                       marker: CGFloat? = nil, planWidth: CGFloat = 1, overrun: CGFloat? = nil) -> NSAttributedString {
         let attachment = NSTextAttachment()
         attachment.image = NSImage(size: NSSize(width: width, height: 5), flipped: false) { rect in
+            NSColor.labelColor.withAlphaComponent(0.18).setFill()
+            let track = NSBezierPath(roundedRect: rect, xRadius: 2.5, yRadius: 2.5)
+            track.fill()
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            track.addClip()
             if let overrun {
                 // Mirror the chart's step below zero without another number.
-                let x = width - max(5, width * overrun)
+                let availableWidth = width * planWidth
+                let x = max(0, availableWidth - max(5, availableWidth * overrun))
                 NSColor.secondaryLabelColor.setFill()
                 NSBezierPath(roundedRect: NSRect(x: 0, y: 3, width: x, height: 2),
                              xRadius: 1, yRadius: 1).fill()
@@ -393,20 +400,12 @@ enum MenuBarPresentation {
                 let step = NSBezierPath()
                 step.move(to: NSPoint(x: x, y: 4))
                 step.line(to: NSPoint(x: x, y: 1))
-                step.line(to: NSPoint(x: width - 1, y: 1))
+                step.line(to: NSPoint(x: max(0, availableWidth - 1), y: 1))
                 step.lineWidth = 2
                 step.lineJoinStyle = .round
                 step.lineCapStyle = .round
                 step.stroke()
-                return true
-            }
-            NSColor.labelColor.withAlphaComponent(0.18).setFill()
-            let track = NSBezierPath(roundedRect: rect, xRadius: 2.5, yRadius: 2.5)
-            track.fill()
-            NSGraphicsContext.saveGraphicsState()
-            defer { NSGraphicsContext.restoreGraphicsState() }
-            track.addClip()
-            if fraction > 0 {
+            } else if fraction > 0 {
                 color.setFill()
                 NSBezierPath(rect: NSRect(
                     x: rect.minX, y: rect.minY,
@@ -502,6 +501,7 @@ enum BudgetDiagnostics {
             "available": budget.advice, "usage": budget.usageLabel, "spent": budget.spent,
             "dailyPlan": budget.allowance, "preferred": budget.preferred,
             "guidance": budget.guidance, "signal": budget.signal.rawValue,
+            "markerVisible": budget.planMarker != nil, "hatched": budget.adjusted,
             "color": budget.signal.color, "planDelta": budget.planDelta,
             "rawPaceTooFast": budget.paceTooFast, "partial": budget.partial,
             "history": budget.usage.map { day -> [String: Any] in
