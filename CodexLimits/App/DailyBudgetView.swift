@@ -402,6 +402,32 @@ struct DailyBudgetView: View {
 
 }
 
+extension DailyUsage {
+    var historyLabel: String? {
+        guard let amount else { return nil }
+        if let split { return budgetPercent(split.after) }
+        return (partial ? "≥" : "") + budgetPercent(amount)
+    }
+
+    var beforeResetLabel: String? {
+        split.map { (partial ? "≥" : "") + budgetPercent($0.before) }
+    }
+
+    var historyHelp: String {
+        guard let split, let amount else {
+            return plan.map { String(localized: "Plan") + " " + budgetPercent($0) } ?? ""
+        }
+        let prefix = partial ? "≥" : ""
+        return [
+            date.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)),
+            String(localized: "Before reset") + "  " + prefix + budgetPercent(split.before),
+            String(localized: "Reset") + "  " + split.reset.formatted(date: .omitted, time: .shortened),
+            String(localized: "After reset") + "  " + budgetPercent(split.after),
+            String(localized: "Total") + "  " + prefix + budgetPercent(amount)
+        ].joined(separator: "\n")
+    }
+}
+
 private struct UsageHistoryChart: View {
     let days: [DailyUsage]
 
@@ -414,30 +440,49 @@ private struct UsageHistoryChart: View {
         }
     }
 
+    private func bar(_ amount: Double, label: String, color: Color, peak: Double) -> some View {
+        VStack(spacing: 2) {
+            Text(label).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.65)
+            RoundedRectangle(cornerRadius: 3)
+                .fill(color)
+                .frame(width: 19, height: max(2, 36 * amount / peak))
+        }
+    }
+
     var body: some View {
+        let columnHeight: CGFloat = days.contains { $0.split != nil } ? 88 : 68
         let peak = max(1, days.compactMap(\.amount).max() ?? 0)
         VStack(alignment: .leading, spacing: 5) {
             Text("Daily usage").font(.system(size: 12, weight: .semibold))
             HStack(alignment: .bottom, spacing: 0) {
                 ForEach(days) { day in
                     let today = day.date == days.last?.date
-                    let label = day.amount.map { (day.partial ? "≥" : "") + budgetPercent($0) }
                     VStack(spacing: 3) {
-                        Text(label ?? "–").fontWeight(.medium)
-                            .lineLimit(1).minimumScaleFactor(0.72)
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(barColor(day))
-                            .frame(width: 19, height: max(2, 36 * (day.amount ?? 0) / peak))
-                            .opacity(day.amount == nil ? 0 : 1)
-                        Text(day.date, format: .dateTime.weekday(.abbreviated))
-                            .fontWeight(today ? .bold : .regular)
-                            .foregroundStyle(today ? Color.primary : Color.secondary)
+                        if let amount = day.amount, let label = day.historyLabel {
+                            bar(day.split?.after ?? amount, label: label, color: barColor(day), peak: peak)
+                            if let split = day.split, let before = day.beforeResetLabel {
+                                bar(split.before, label: before, color: .secondary.opacity(0.55), peak: peak)
+                            }
+                        } else {
+                            Text("–").padding(.bottom, 4)
+                        }
+                        HStack(spacing: 1) {
+                            if day.split != nil {
+                                Image(systemName: "arrow.clockwise").font(.system(size: 8, weight: .bold))
+                            }
+                            Text(day.date, format: .dateTime.weekday(.abbreviated))
+                                .fontWeight(today ? .bold : .regular)
+                        }
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                        .foregroundStyle(today ? Color.primary : Color.secondary)
                     }
-                    .frame(width: 39, height: 68, alignment: .bottom)
-                    .help(day.plan.map { String(localized: "Plan") + " " + budgetPercent($0) } ?? "")
+                    .frame(width: 39, height: columnHeight, alignment: .bottom)
+                    .contentShape(Rectangle())
+                    .help(day.historyHelp)
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel(day.date.formatted(.dateTime.month().day()) + ", " +
-                                        (label ?? String(localized: "No data")))
+                    .accessibilityLabel(day.split != nil ? day.historyHelp :
+                        day.date.formatted(.dateTime.month().day()) + ", " +
+                        (day.historyLabel ?? String(localized: "No data")))
                 }
             }
             .font(.system(size: 10))

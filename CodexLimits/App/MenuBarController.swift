@@ -508,6 +508,13 @@ enum BudgetDiagnostics {
                 var row: [String: Any] = ["date": iso.string(from: day.date), "partial": day.partial]
                 row["spent"] = day.amount
                 row["plan"] = day.plan
+                if let split = day.split {
+                    row["reset"] = iso.string(from: split.reset)
+                    row["beforeReset"] = split.before
+                    row["afterReset"] = split.after
+                    row["upperLabel"] = day.historyLabel
+                    row["lowerLabel"] = day.beforeResetLabel
+                }
                 return row
             }
         ]

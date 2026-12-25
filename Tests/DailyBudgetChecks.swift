@@ -267,6 +267,21 @@ enum DailyBudgetChecks {
         record(refill + 1, 1, reset: refill + 168)
         let resumed = read(refill + 1)!
         precondition(resumed.spent == 1 && resumed.remaining == 12 && resumed.usage.last?.amount == 3)
+        var splitDay = resumed.usage.last!
+        precondition(splitDay.split?.reset == time(refill) && splitDay.historyLabel == "1%" && splitDay.beforeResetLabel == "2%")
+        precondition(splitDay.historyHelp.contains("Before reset") && splitDay.historyHelp.contains("3%"))
+        splitDay.plan = 2
+        precondition(splitDay.status == .under)
+        if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
+            let renderer = ImageRenderer(content: VStack(spacing: 0) {
+                DailyBudgetView(budget: resumed)
+                BudgetDetails(budget: resumed)
+            }.frame(width: 306)
+                .background(Color(white: 0.11)).environment(\.colorScheme, .dark))
+            renderer.scale = 2
+            try NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])!
+                .write(to: URL(fileURLWithPath: output).appendingPathComponent("split.png"))
+        }
         precondition(resumed.pace == 1)
         precondition(resumed.signal == .starting && resumed.guidance == "On track")
         precondition(resumed.paceTooFast && resumed.signal.color == "green")
@@ -277,7 +292,8 @@ enum DailyBudgetChecks {
         precondition(defaults.data(forKey: BudgetDiagnostics.key) == nil)
         precondition(example.signal == .slowDown && example.signal.color == "red")
         record(24, 1, reset: refill + 168)
-        let next = read(24)!
+        let next = DailyHistory(defaults: defaults).budget(at: time(24), calendar: calendar)!
+        precondition(next.usage[5].historyLabel == "1%" && next.usage[5].beforeResetLabel == "2%" && next.usage.last?.split == nil)
         precondition(next.spent == 0 && next.usage[5].amount == 3 && next.usageLabel == "Used today")
         history.clear()
         record(-0.025, 40)

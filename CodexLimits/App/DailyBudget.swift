@@ -22,6 +22,12 @@ struct DailyUsage: Codable, Identifiable {
     let amount: Double?
     let partial: Bool
     var plan: Double? = nil
+    struct Split: Codable {
+        let reset: Date
+        let before: Double
+        let after: Double
+    }
+    var split: Split?
     var id: Date { date }
 
     enum Status { case under, met, over, unknown }
@@ -29,9 +35,9 @@ struct DailyUsage: Codable, Identifiable {
     var status: Status {
         guard let amount, let plan else { return .unknown }
         // Compare at the precision shown in the menu.
-        let difference = (amount * 100).rounded() - (plan * 100).rounded()
+        let difference = ((split?.after ?? amount) * 100).rounded() - (plan * 100).rounded()
         if difference > 0 { return .over }
-        if partial { return .unknown }
+        if partial && split == nil { return .unknown }
         return difference == 0 ? .met : .under
     }
 }
@@ -133,15 +139,25 @@ final class DailyHistory {
             let unknownEnd = gap && (reset || after.used != last.used)
             // An exact midnight reading is the baseline for the new day.
             let extra = after.date == interval.end && !gap && !reset ? max(0, after.used - last.used) : 0
+            let split = usageSplit(points, last: last, interval: interval, extra: extra)
             let plan = last.preferred.map { preferred in
                 WeeklyOutlook(now: last.date, measured: last.date, reset: last.reset,
-                              used: last.used, spent: points.last!.spent,
+                              used: last.used, spent: split?.after ?? points.last!.spent,
                               target: Double(preferred), calendar: calendar)?.dailyPlan ?? Double(preferred)
             }
             totals.append(DailyUsage(date: interval.start, amount: points.last!.spent + extra,
-                                     partial: points[0].date > interval.start || unknownEnd, plan: plan))
+                                     partial: points[0].date > interval.start || unknownEnd, plan: plan, split: split))
         }
         defaults.set(try? JSONEncoder().encode(totals), forKey: Self.totalsKey)
+    }
+
+    // Split at the last refill, matching the active budget even across restarts.
+    private func usageSplit(_ points: [DailyBudget.Point], last: Sample, interval: DateInterval,
+                            extra: Double = 0) -> DailyUsage.Split? {
+        guard let reset = last.refill, reset > interval.start, reset <= last.date,
+              let total = points.last?.spent else { return nil }
+        let before = points.last(where: { $0.date < reset })?.spent ?? 0
+        return .init(reset: reset, before: before, after: max(0, total - before) + extra)
     }
 
     private func readings(_ day: ArraySlice<Sample>, interval: DateInterval) -> [DailyBudget.Point] {
@@ -156,8 +172,8 @@ final class DailyHistory {
                   prior.used == first.used || first.date.timeIntervalSince(prior.date) <= 360 {
             points.append(.init(date: interval.start, spent: 0))
             spent = max(0, first.used - prior.used)
-        } else if let prior, first.crossedReset(since: prior), prior.reset == interval.start {
-            points.append(.init(date: interval.start, spent: 0))
+        } else if let reset = first.refill, reset >= interval.start, reset <= first.date {
+            points.append(.init(date: reset, spent: 0))
             spent = first.used
         }
         if first.date > interval.start { points.append(.init(date: first.date, spent: spent)) }
@@ -198,7 +214,8 @@ final class DailyHistory {
             guard let date = calendar.date(byAdding: .day, value: offset, to: interval.start) else { return nil }
             if offset == 0 {
                 return DailyUsage(date: date, amount: dailyPoints.last!.spent, partial: dailyPoints[0].date > interval.start,
-                                  plan: weekly?.dailyPlan ?? Double(settings.percent))
+                                  plan: weekly?.dailyPlan ?? Double(settings.percent),
+                                  split: usageSplit(dailyPoints, last: last, interval: interval))
             }
             return totals.first { calendar.isDate($0.date, inSameDayAs: date) }
                 ?? DailyUsage(date: date, amount: nil, partial: false)
