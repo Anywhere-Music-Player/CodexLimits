@@ -173,14 +173,31 @@ final class DailyHistory {
               now.timeIntervalSince(last.date) < 600,
               let interval = calendar.dateInterval(of: .day, for: now),
               let index = samples.firstIndex(where: { $0.date >= interval.start }) else { return nil }
-        let points = readings(samples[index...], interval: interval)
+        let day = samples[index...]
+        let dailyPoints = readings(day, interval: interval)
+        // Only a reset observed in weekly samples restarts the active budget.
+        // Keep calendar totals intact for the seven-day history and its archive.
+        let reset = last.refill.flatMap { $0 >= interval.start && $0 <= last.date ? $0 : nil }
+        var points = dailyPoints
+        if let reset, let first = day.firstIndex(where: { $0.date >= reset }) {
+            points = [.init(date: reset, spent: 0)]
+            var used = 0.0
+            var previous = 0.0
+            for sample in day[first...] {
+                used += max(0, sample.used - previous)
+                previous = sample.used
+                if sample.date != reset || used > 0 {
+                    points.append(.init(date: sample.date, spent: used))
+                }
+            }
+        }
         let spent = points.last!.spent
         let weekly = WeeklyOutlook(now: now, measured: last.date, reset: last.reset,
                                    used: last.used, spent: spent, target: Double(settings.percent), calendar: calendar)
         let usage = (-6...0).compactMap { offset -> DailyUsage? in
             guard let date = calendar.date(byAdding: .day, value: offset, to: interval.start) else { return nil }
             if offset == 0 {
-                return DailyUsage(date: date, amount: spent, partial: points[0].date > interval.start,
+                return DailyUsage(date: date, amount: dailyPoints.last!.spent, partial: dailyPoints[0].date > interval.start,
                                   plan: weekly?.dailyPlan ?? Double(settings.percent))
             }
             return totals.first { calendar.isDate($0.date, inSameDayAs: date) }
@@ -193,7 +210,7 @@ final class DailyHistory {
                                                      to: interval.start).day else { return nil }
             return days + 1
         }
-        return DailyBudget(interval: interval, points: points, usage: usage, now: now,
+        return DailyBudget(interval: interval, points: points, usage: usage, reset: reset, now: now,
                            preferred: Double(settings.percent), cycleDay: cycleDay,
                            noon: calendar.date(bySettingHour: 12, minute: 0, second: 0, of: now) ?? interval.start,
                            weekly: weekly)
@@ -208,13 +225,14 @@ struct DailyBudget {
     let interval: DateInterval
     let points: [Point]
     let usage: [DailyUsage]
+    let reset: Date?
     let now: Date
     let preferred: Double
     let cycleDay: Int?
     let noon: Date
     let weekly: WeeklyOutlook?
 
-    var partial: Bool { points[0].date > interval.start }
+    var partial: Bool { reset == nil && points[0].date > interval.start }
     var spent: Double { points.last!.spent }
     // Keep today's original share even after an overrun lowers tomorrow's share.
     var allowance: Double { weekly?.dailyPlan ?? preferred }
@@ -262,15 +280,15 @@ struct DailyBudget {
             : 0.5 + 0.5 * date.timeIntervalSince(noon) / interval.end.timeIntervalSince(noon)
     }
 
+    var planStartX: Double { reset.map(dayFraction(at:)) ?? 0 }
     var planEndX: Double { dayFraction(at: deadline) }
     var currentX: Double { dayFraction(at: now) }
-    var planFraction: Double { currentX / planEndX }
+    var planFraction: Double { (currentX - planStartX) / (planEndX - planStartX) }
     var planDelta: Double { allowance * planFraction - spent }
 
     enum PlanStatus { case ahead, onTrack, behind, exhausted }
 
-    // Color follows the signed distance to the dashed line. An hourly burst
-    // can change the pace advice, but cannot change the measured position.
+    // Keep measured chart position independent of warning thresholds.
     var planStatus: PlanStatus {
         if remaining < 1e-9 { return .exhausted }
         // The chart shows tenths of a percentage point.
@@ -279,6 +297,30 @@ struct DailyBudget {
         case let value where value > 0: return .ahead
         default: return .behind
         }
+    }
+
+    enum BudgetSignal: String {
+        case belowPlan, onTrack, starting, abovePlan, highRisk, slowDown, exhausted
+
+        var color: String {
+            switch self {
+            case .belowPlan, .onTrack, .starting: return "green"
+            case .abovePlan: return "yellow"
+            case .highRisk: return "orange"
+            case .slowDown, .exhausted: return "red"
+            }
+        }
+    }
+
+    var signal: BudgetSignal {
+        if planStatus == .exhausted { return .exhausted }
+        // A single small charge just after midnight or a refill is a poor forecast.
+        if spent <= allowance * 0.10 { return .starting }
+        if paceTooFast && spent >= allowance * 0.75 { return .slowDown }
+        if planStatus == .ahead { return .belowPlan }
+        if planStatus == .onTrack { return .onTrack }
+        if paceTooFast && spent >= allowance * 0.25 { return .highRisk }
+        return .abovePlan
     }
 
     func chartPoints() -> [CGPoint] {

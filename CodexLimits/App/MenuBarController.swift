@@ -131,6 +131,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let countdown = publicResetMenu.countdown
         let expiry = state.resetExpiry.warning
         let daily = state.dailyBudget
+        BudgetDiagnostics.record(daily, visible: statusItem.isVisible)
         let details = [expiry?.detail, countdown?.detail, daily?.accessibilityLabel].compactMap { $0 }
         let help = details + [state.usageStatus.message].compactMap { $0 }
         button.toolTip = help.isEmpty ? nil : help.joined(separator: "\n")
@@ -480,5 +481,49 @@ enum MenuBarPresentation {
             return NSColor(calibratedHue: value.hue, saturation: value.saturation,
                            brightness: value.brightness, alpha: 1)
         }
+    }
+}
+
+// Save only the last budget presentation. Never serialize the account or the raw snapshot.
+enum BudgetDiagnostics {
+    static let key = "lastBudgetPresentation_v1"
+
+    static func record(_ budget: DailyBudget?, visible: Bool, defaults: UserDefaults = .standard) {
+        guard let budget else {
+            defaults.removeObject(forKey: key)
+            return
+        }
+        let iso = ISO8601DateFormatter()
+        iso.timeZone = .current
+        var report: [String: Any] = [
+            "pid": ProcessInfo.processInfo.processIdentifier, "visible": visible,
+            "renderedAt": iso.string(from: budget.now),
+            "measuredAt": iso.string(from: budget.points.last!.date),
+            "available": budget.advice, "usage": budget.usageLabel, "spent": budget.spent,
+            "dailyPlan": budget.allowance, "preferred": budget.preferred,
+            "guidance": budget.guidance, "signal": budget.signal.rawValue,
+            "color": budget.signal.color, "planDelta": budget.planDelta,
+            "rawPaceTooFast": budget.paceTooFast, "partial": budget.partial,
+            "history": budget.usage.map { day -> [String: Any] in
+                var row: [String: Any] = ["date": iso.string(from: day.date), "partial": day.partial]
+                row["spent"] = day.amount
+                row["plan"] = day.plan
+                return row
+            }
+        ]
+        report["pacePerHour"] = budget.pace
+        report["targetPerHour"] = budget.target
+        report["refillToday"] = budget.reset.map(iso.string)
+        report["nextReset"] = budget.weekly.map { iso.string(from: $0.reset) }
+        report["weeklyRemaining"] = budget.weekly?.available
+        defaults.set(try? JSONSerialization.data(withJSONObject: report, options: [.sortedKeys]), forKey: key)
+    }
+
+    static func printLatest() {
+        guard let data = UserDefaults.standard.data(forKey: key) else {
+            print("{}")
+            return
+        }
+        print(String(decoding: data, as: UTF8.self))
     }
 }

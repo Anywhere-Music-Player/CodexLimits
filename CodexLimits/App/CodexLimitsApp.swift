@@ -46,6 +46,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct CodexLimitsApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
+    init() {
+        if CommandLine.arguments.contains("--budget-diagnostics") {
+            BudgetDiagnostics.printLatest()
+            exit(0)
+        }
+    }
+
     var body: some Scene {
         Settings {
             EmptyView()

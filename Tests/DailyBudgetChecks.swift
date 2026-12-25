@@ -241,7 +241,7 @@ enum DailyBudgetChecks {
             try NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])!
                 .write(to: URL(fileURLWithPath: output).appendingPathComponent("reserve.png"))
         }
-        // The same position stays orange even when the last hour's pace changes.
+        // The measured position stays fixed as the last hour changes.
         for hours in [4.0, 2.0, 1.5, 1.0, 0.9] {
             history.clear()
             record(0, 10)
@@ -250,19 +250,49 @@ enum DailyBudgetChecks {
             precondition(read(20)!.planStatus == .behind && read(20)!.paceTooFast == (hours < 4))
         }
         history.clear()
+        // An early full refill restores the budget without rewriting the calendar day.
+        let refill = 49.0 / 60
+        record(0, 92, reset: 24)
+        record(0.5, 94, reset: 24)
+        record(refill, 0, reset: refill + 168)
+        let freshDay = read(refill)!
+        precondition(freshDay.spent == 0 && freshDay.paceRemaining == 13 && freshDay.pace == nil)
+        precondition(freshDay.planFraction == 0 && freshDay.planMarker == 1 && !freshDay.partial)
+        precondition(freshDay.usage.last?.amount == 2 && freshDay.usageLabel == "Used since reset")
+        precondition(abs(freshDay.weekly!.balance - 8.56) < 0.005)
+        record(65.0 / 60, 0, reset: refill + 168)
+        let after = DailyHistory(defaults: defaults).budget(at: time(65.0 / 60), calendar: calendar)!
+        precondition(after.pace == 0 && !after.paceTooFast && after.remaining == 13)
+        precondition(abs(after.planFraction - 16.0 / (1440 - 49)) < 1e-9)
+        record(refill + 1, 1, reset: refill + 168)
+        let resumed = read(refill + 1)!
+        precondition(resumed.spent == 1 && resumed.remaining == 12 && resumed.usage.last?.amount == 3)
+        precondition(resumed.pace == 1)
+        precondition(resumed.signal == .starting && resumed.guidance == "On track")
+        precondition(resumed.paceTooFast && resumed.signal.color == "green")
+        BudgetDiagnostics.record(resumed, visible: true, defaults: defaults)
+        let report = try JSONSerialization.jsonObject(with: defaults.data(forKey: BudgetDiagnostics.key)!) as! [String: Any]
+        precondition(report["color"] as? String == "green" && report["spent"] as? Double == 1)
+        BudgetDiagnostics.record(nil, visible: false, defaults: defaults)
+        precondition(defaults.data(forKey: BudgetDiagnostics.key) == nil)
+        precondition(example.signal == .slowDown && example.signal.color == "red")
+        record(24, 1, reset: refill + 168)
+        let next = read(24)!
+        precondition(next.spent == 0 && next.usage[5].amount == 3 && next.usageLabel == "Used today")
+        history.clear()
         record(-0.025, 40)
         record(0.025, 41)
         record(1, 42, reset: 2)
         record(2.05, 1)
         let full = history.budget(at: time(2.05), calendar: calendar, lastRefill: time(-25))!
         precondition(full.interval.start == day && full.interval.end == time(24))
-        precondition(full.spent == 3 && full.remaining == 10)
+        precondition(full.spent == 1 && full.remaining == 12 && full.usage.last?.amount == 3)
         history.settings.percent = 12
-        precondition(read(2.05)!.remaining == 9 && DailyHistory(defaults: defaults).settings.percent == 12)
-        precondition(read(2.05)?.summary == expected(3, allowance: 12))
+        precondition(read(2.05)!.remaining == 11 && DailyHistory(defaults: defaults).settings.percent == 12)
+        precondition(read(2.05)?.summary == expected(1, allowance: 12))
         record(3, 0)
         record(4, 1)
-        precondition(read(4)!.spent == 4)
+        precondition(read(4)!.spent == 1 && read(4)!.usage.last?.amount == 4)
         record(23.98, 2, reset: 24)
         record(24.02, 1)
         precondition(read(24.02)!.spent == 1 && !read(24.02)!.partial)
@@ -324,12 +354,12 @@ enum DailyBudgetChecks {
         precondition(abs(critical.depletion!.timeIntervalSince(time(6.6))) < 10)
         for appearance in [NSAppearance.Name.aqua, .darkAqua] {
             NSAppearance(named: appearance)!.performAsCurrentDrawingAppearance {
-                let yellow = reduction.planColor().usingColorSpace(.sRGB)!
-                precondition(yellow.redComponent > 0.9 && yellow.greenComponent > 0.7 && yellow.blueComponent < 0.3)
+                let green = reduction.planColor().usingColorSpace(.sRGB)!
+                precondition(green.greenComponent > green.redComponent)
                 let caption = critical.statusCaption.attribute(.foregroundColor, at: 0, effectiveRange: nil) as! NSColor
                 let chart = critical.planColor().usingColorSpace(.sRGB)!
                 precondition(caption.usingColorSpace(.sRGB) == chart)
-                precondition(chart.redComponent > chart.greenComponent && chart.greenComponent > chart.blueComponent)
+                precondition(chart.greenComponent > chart.redComponent)
             }
         }
         record(2, 57, reset: deadline)
@@ -379,7 +409,7 @@ enum DailyBudgetChecks {
         }
         record(17 + 41.0 / 60, 75, reset: almostThreeDays)
         let burst = read(17 + 41.0 / 60)!
-        precondition(burst.planStatus == .ahead && burst.guidance == "Slow down")
+        precondition(burst.planStatus == .ahead && burst.guidance == "Below planned usage")
         precondition(burst.usage.last?.plan == burst.allowance)
         precondition(burst.spent == 3 && abs(burst.paceRemaining - 6.34) < 0.005)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {

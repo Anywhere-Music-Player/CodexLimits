@@ -34,7 +34,7 @@ The daily meter reads **spent / daily ceiling (+available today)**. The tick mar
 - **At 19:37**, the app has recorded 11 points of spending. At 2 percentage points per hour, the remaining 2 points of the daily target would last until **20:37**. The weekly balance is 57%. Keeping 13% for each of the next four days sets aside 52%, leaving **5%** available today.
 - **At 21:27**, the meter reads **15% / 16% (+1%)**. You’ve used 2 points of the reserve and can still spend **1 point**. The ceiling stays at 16% even if you go over it.
 
-The chart expands below zero when you reach your daily target. Orange shows reserve use. Red below zero shows a shortfall. The dashed line follows an even pace to local midnight. **Current pace** uses up to the last hour of readings.
+The chart expands below zero when you reach your daily target. Orange shows reserve use. Red below zero shows a shortfall. The dashed line follows an even pace to local midnight. **Current pace** uses up to the last hour of readings. A full weekly reset starts a fresh daily budget and pace calculation. **Used since reset** counts only the new cycle, while **Daily usage** keeps the entire calendar day.
 
 Click **Budget details** to expand or collapse the forecasts in place. The menu remembers your choice across launches. The expanded section shows the pace needed to reach midnight, the time your daily target runs out, the amount reserved for later and the scheduled reset time.
 
@@ -249,3 +249,9 @@ Edit the [Icon Composer project](CodexLimits/codex-limits.icon/) to change the a
 Read the [contributor notes](AGENTS.md) before making changes. For bug reports, include reproduction steps, your Xcode version and the system details available in **Settings → About**.
 
 Released under the [MIT License](LICENSE).
+
+## 🔎 Local budget diagnostics
+
+Run `/Applications/CodexLimits.app/Contents/MacOS/CodexLimits --budget-diagnostics` to print the last menu bar update as JSON. Check the process ID and timestamps for freshness. The report includes the last seven daily totals, budget, pace, color and guidance. It stays in local preferences and is cleared when no budget is available. The command prints `{}` if there is no report.
+
+The first 10% of the daily plan stays green. Above plan is yellow. A pace projected to exhaust the budget triggers an orange warning when usage is above plan and at least 25% of the budget is spent. At 75% spent, a fast pace triggers red even if earlier spending was low. Exhaustion is red.

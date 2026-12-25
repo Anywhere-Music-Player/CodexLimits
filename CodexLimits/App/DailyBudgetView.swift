@@ -21,11 +21,11 @@ extension DailyBudget {
     var guidance: String {
         if spendingReserve { return String(localized: "Using reserve") }
         if remaining == 0 && overrun == 0 { return String(localized: "Pause today") }
-        if paceTooFast { return String(localized: "Slow down") }
-        switch planStatus {
-        case .ahead: return String(localized: "Below planned usage")
-        case .onTrack: return String(localized: "On track")
-        case .behind: return String(localized: "Above plan")
+        switch signal {
+        case .slowDown, .highRisk: return String(localized: "Slow down")
+        case .belowPlan: return String(localized: "Below planned usage")
+        case .onTrack, .starting: return String(localized: "On track")
+        case .abovePlan: return String(localized: "Above plan")
         case .exhausted: return String(localized: "Over budget")
         }
     }
@@ -40,12 +40,17 @@ extension DailyBudget {
         String(format: String(localized: "To last until %@"), deadline.formatted(date: .omitted, time: .shortened))
     }
 
+    var usageLabel: String {
+        if let reset, reset > interval.start { return String(localized: "Used since reset") }
+        return String(localized: "Used today")
+    }
+
     var subtitle: String {
         String(format: String(localized: "Since %@"), points[0].date.formatted(date: .omitted, time: .shortened))
     }
 
     var accessibilityLabel: String {
-        var parts = [String(localized: "Available today"), advice, String(localized: "Used today"), summary, chartLabel, guidance]
+        var parts = [String(localized: "Available today"), advice, usageLabel, summary, chartLabel, guidance]
         if partial { parts.append(subtitle) }
         if let target, target > 0 { parts += [targetLabel, rate(target)] }
         return parts.joined(separator: ", ")
@@ -62,7 +67,7 @@ extension DailyBudget {
     }
 
     func planColor(text: Bool = false) -> NSColor {
-        let status = planStatus
+        let status = signal
         return NSColor(name: nil) { appearance in
             let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             func rgb(_ hex: Int) -> NSColor {
@@ -74,10 +79,10 @@ extension DailyBudget {
             let red = rgb(dark ? 0xFF635E : 0xC5252B)
             let orange = rgb(dark ? 0xFF962E : 0xAD4900)
             switch status {
-            case .exhausted: return red
-            case .behind: return orange
-            case .onTrack: return yellow
-            case .ahead: return green
+            case .exhausted, .slowDown: return red
+            case .highRisk: return orange
+            case .abovePlan: return yellow
+            case .belowPlan, .starting, .onTrack: return green
             }
         }
     }
@@ -225,7 +230,7 @@ struct DailyBudgetView: View {
                 Text(budget.advice).font(.system(size: 19, weight: .bold)).foregroundStyle(ink)
             }.fontWeight(.semibold)
             HStack {
-                Text("Used today")
+                Text(budget.usageLabel)
                 if budget.partial { Text(budget.subtitle).font(.caption).foregroundStyle(.secondary) }
                 Spacer()
                 if budget.adjusted {
@@ -250,7 +255,7 @@ struct DailyBudgetView: View {
                 Text("Plan")
                 Spacer()
                 Text(budget.guidance).fontWeight(.semibold)
-                    .foregroundStyle(budget.paceTooFast && !budget.spendingReserve ? Color.red : ink)
+                    .foregroundStyle(ink)
             }.font(.caption).foregroundStyle(.secondary)
             chart
             HStack {
@@ -346,7 +351,7 @@ struct DailyBudgetView: View {
                 background.draw(marker, at: CGPoint(x: rect.minX + 2, y: zero - 2), anchor: .bottomLeading)
             }
             var plan = Path()
-            plan.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            plan.move(to: CGPoint(x: rect.minX + rect.width * budget.planStartX, y: rect.minY))
             plan.addLine(to: CGPoint(x: rect.minX + rect.width * budget.planEndX, y: zero))
             background.stroke(plan, with: .color(.secondary), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
             var line = Path()
