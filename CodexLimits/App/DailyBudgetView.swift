@@ -544,30 +544,33 @@ struct BudgetDetails: View {
             .font(.caption).foregroundStyle(.secondary)
             if let week = budget.weekly {
                 Divider()
-                ForEach(week.days) { day in
-                    let today = day.id == week.days.first?.id
-                    HStack(spacing: 6) {
-                        Text(day.date, format: .dateTime.day().month(.abbreviated))
-                        if today {
-                            Text(budget.spendingReserve ? String(localized: "Reserve available") : String(localized: "Remaining"))
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 0)
-                        Capsule().fill(.secondary.opacity(0.18))
-                            .frame(width: 64, height: 5)
-                            .overlay(alignment: .leading) {
-                                Capsule().fill(today ? Color(nsColor: budget.planColor()) : Color.secondary)
-                                    .frame(width: 64 * day.fraction)
-                                    .opacity(today ? 1 : 0.65)
+                VStack(spacing: 5) {
+                    ForEach(week.days) { day in
+                        let today = day.id == week.days.first?.id
+                        HStack(spacing: 6) {
+                            Text(day.date, format: .dateTime.day().month(.abbreviated))
+                            if today {
+                                Text(budget.spendingReserve ? String(localized: "Reserve available") : String(localized: "Remaining"))
+                                    .font(.caption).foregroundStyle(.secondary)
                             }
-                            .accessibilityHidden(true)
-                        let bound = today && budget.partial && !budget.spendingReserve ? "≤ " : ""
-                        Text(bound + budgetPercent(day.amount))
-                            .frame(minWidth: 60, alignment: .trailing)
-                            .fontWeight(today ? .semibold : .regular)
+                            Spacer(minLength: 0)
+                            Capsule().fill(.secondary.opacity(0.18))
+                                .frame(width: 64, height: 5)
+                                .overlay(alignment: .leading) {
+                                    Capsule().fill(today ? Color(nsColor: budget.planColor()) : Color.secondary)
+                                        .frame(width: 64 * day.fraction)
+                                        .opacity(today ? 1 : 0.65)
+                                }
+                                .accessibilityHidden(true)
+                            let bound = today && budget.partial && !budget.spendingReserve ? "≤ " : ""
+                            Text(bound + budgetPercent(day.amount))
+                                .frame(minWidth: 60, alignment: .trailing)
+                                .fontWeight(today ? .semibold : .regular)
+                        }
+                        .accessibilityElement(children: .combine)
                     }
-                    .accessibilityElement(children: .combine)
                 }
+                .font(.system(size: 12))
                 if week.balance > 0 && !budget.spendingReserve {
                     HStack {
                         Text("Weekly reserve")
