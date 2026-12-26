@@ -138,7 +138,7 @@ struct PresentationChecks {
         let shortExpiration = ResetExpiration.shortText(for: firstExpiration, locale: ukrainian, timeZone: kyiv)
         _ = NSApplication.shared
         let commandTarget = NSObject()
-        let commands = MenuBarController.commands(target: commandTarget, refreshing: false, signingIn: false)
+        let commands = MenuBarController.commands(target: commandTarget)
             .filter { !$0.isSeparatorItem }
         check(commands.map(\.keyEquivalent) == ["r", ",", "q"], "Standard command shortcuts")
         check(commands.allSatisfy { $0.target === commandTarget && $0.action != nil && $0.image != nil },
@@ -149,9 +149,14 @@ struct PresentationChecks {
         }
         #endif
         for (loading, login) in [(true, false), (false, true)] {
-            let busy = MenuBarController.commands(target: commandTarget, refreshing: loading, signingIn: login)
-            check(!busy[0].isEnabled && busy[0].image != nil && busy[1].isEnabled, "Block duplicate refresh only")
+            commands[0].updateRefreshCommand(refreshing: loading, signingIn: login)
+            check(!commands[0].isEnabled && commands[0].image != nil && commands[1].isEnabled,
+                  "Block duplicate refresh only")
+            if loading { check(commands[0].title == String(localized: "Refreshing…"), "Show refresh progress") }
         }
+        commands[0].updateRefreshCommand(refreshing: false, signingIn: false)
+        check(commands[0].isEnabled && commands[0].title == String(localized: "content.refreshNow"),
+              "Restore the existing menu item after refresh")
         try DailyBudgetChecks.run()
         let countdown = try PublicResetChecks.run()
         try ResetExpiryChecks.run(upcoming: countdown)

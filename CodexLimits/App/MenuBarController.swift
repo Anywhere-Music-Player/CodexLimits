@@ -3,6 +3,13 @@ import Combine
 
 extension NSMenuItem {
     @MainActor
+    func updateRefreshCommand(refreshing: Bool, signingIn: Bool) {
+        title = refreshing ? String(localized: "Refreshing…") : String(localized: "content.refreshNow")
+        setMenuSymbol(refreshing ? "hourglass" : "arrow.clockwise")
+        isEnabled = !refreshing && !signingIn
+    }
+
+    @MainActor
     func setMenuSymbol(_ name: String) {
         image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
         // Automatic visibility can suppress images even in status item menus.
@@ -19,6 +26,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let state: AppState
     private let statusItem: NSStatusItem
     private let publicResetMenu: PublicResetMenu
+    private lazy var commands = Self.commands(target: self)
     private var cancellables: Set<AnyCancellable> = []
 
     init(state: AppState) {
@@ -28,50 +36,34 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         super.init()
         statusItem.isVisible = state.isMenuBarItemVisible
         configureMenu()
-        updateTitle(state.snapshot)
+        updateTitle()
 
-        NotificationCenter.default.publisher(for: .usageColorSettingsDidChange)
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in
-                guard let self else { return }
-                self.updateTitle(self.state.snapshot)
+        let refreshCommand = commands.first { $0.action == #selector(refreshNow) }
+        state.$isRefreshing.combineLatest(state.$isSigningIn)
+            .sink { refreshing, signingIn in
+                refreshCommand?.updateRefreshCommand(refreshing: refreshing, signingIn: signingIn)
             }
             .store(in: &cancellables)
 
-        publicResetMenu.$countdown.combineLatest(state.resetExpiry.$warning, publicResetMenu.$plan)
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in
-                guard let self else { return }
-                self.updateTitle(self.state.snapshot)
-            }
-            .store(in: &cancellables)
-
-        state.$usageStatus.combineLatest(state.$dailySettings)
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in
-                guard let self else { return }
-                self.updateTitle(self.state.snapshot)
-            }
-            .store(in: &cancellables)
-
-        state.$showsProgressInMenuBar
-            .dropFirst()
-            .sink { [weak self] value in
-                guard let self else { return }
-                self.updateTitle(self.state.snapshot, showsProgress: value)
-            }
-            .store(in: &cancellables)
-
-        Publishers.CombineLatest4(
-            state.$snapshot,
-            state.$isMenuBarItemVisible,
-            state.$showsPercentagesInMenuBar,
-            state.$menuBarTextSize
+        // A single refresh can change the usage, reminders and budget together.
+        // Read the final values after @Published setters and their observers finish.
+        let usage = state.$snapshot.combineLatest(state.$usageStatus, state.$dailySettings)
+        let notices = publicResetMenu.$countdown.combineLatest(state.resetExpiry.$warning, publicResetMenu.$plan)
+        let appearance = state.$isMenuBarItemVisible.combineLatest(
+            state.$showsProgressInMenuBar, state.$showsPercentagesInMenuBar, state.$menuBarTextSize
         )
-            .receive(on: RunLoop.main)
-            .sink { [weak self] values in
-                self?.statusItem.isVisible = values.1
-                self?.updateTitle(values.0)
+        let colors = NotificationCenter.default.publisher(for: .usageColorSettingsDidChange)
+        usage.combineLatest(notices, appearance)
+            .dropFirst()
+            .map { _ in () }
+            .merge(with: colors.map { _ in () })
+            .debounce(for: .milliseconds(16), scheduler: DispatchQueue.main)
+            .sink { [weak self] in
+                guard let self else { return }
+                if statusItem.isVisible != state.isMenuBarItemVisible {
+                    statusItem.isVisible = state.isMenuBarItemVisible
+                }
+                updateTitle()
             }
             .store(in: &cancellables)
     }
@@ -101,8 +93,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         ).forEach { menu.addItem($0) }
         menu.addItem(publicResetMenu.historyItem)
         menu.addItem(.separator())
-        Self.commands(target: self, refreshing: state.isRefreshing, signingIn: state.isSigningIn)
-            .forEach { menu.addItem($0) }
+        commands.forEach { menu.addItem($0) }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -110,25 +101,22 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         populateMenu(menu)
     }
 
-    static func commands(target: AnyObject, refreshing: Bool, signingIn: Bool) -> [NSMenuItem] {
+    static func commands(target: AnyObject) -> [NSMenuItem] {
         func command(_ title: String, _ symbol: String, _ key: String, _ action: Selector) -> NSMenuItem {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
             item.target = target
             item.setMenuSymbol(symbol)
             return item
         }
-        let refresh = command(refreshing ? String(localized: "Refreshing…") : String(localized: "content.refreshNow"),
-                              refreshing ? "hourglass" : "arrow.clockwise", "r", #selector(refreshNow))
-        refresh.isEnabled = !refreshing && !signingIn
         return [
-            refresh,
+            command(String(localized: "content.refreshNow"), "arrow.clockwise", "r", #selector(refreshNow)),
             command(String(localized: "menu.openSettings"), "gearshape", ",", #selector(openSettings)),
             .separator(),
             command(String(localized: "menu.quit"), "power", "q", #selector(quit))
         ]
     }
 
-    private func updateTitle(_ snapshot: UsageSnapshot?, showsProgress: Bool? = nil) {
+    private func updateTitle() {
         guard let button = statusItem.button else { return }
         let countdown = publicResetMenu.countdown
         let expiry = state.resetExpiry.warning
@@ -138,15 +126,15 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let details = [expiry?.detail, countdown?.detail, daily?.accessibilityLabel].compactMap { $0 }
         let help = details + [state.usageStatus.message].compactMap { $0 }
         button.toolTip = help.isEmpty ? nil : help.joined(separator: "\n")
-        let progress = showsProgress ?? state.showsProgressInMenuBar
-        guard state.showsPercentagesInMenuBar || progress, let snapshot else {
-            showIcon(in: button)
+        let progress = state.showsProgressInMenuBar
+        guard state.showsPercentagesInMenuBar || progress, let snapshot = state.snapshot else {
+            showIcon(in: button, budget: daily)
             return
         }
 
         let windows = [snapshot.primaryWindow, snapshot.secondaryWindow].compactMap { $0 }
         guard !windows.isEmpty else {
-            showIcon(in: button)
+            showIcon(in: button, budget: daily)
             return
         }
 
@@ -184,8 +172,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         button.setAccessibilityLabel(label)
     }
 
-    private func showIcon(in button: NSButton) {
-        let daily = state.dailyBudget?.statusImage(beside: nil, textSize: state.menuBarTextSize)
+    private func showIcon(in button: NSButton, budget: DailyBudget?) {
+        let daily = budget?.statusImage(beside: nil, textSize: state.menuBarTextSize)
         if let image = MenuBarPresentation.withResetNotices(beside: daily, upcoming: publicResetMenu.countdown,
             expiring: state.resetExpiry.warning, textSize: state.menuBarTextSize) {
             button.contentTintColor = nil
