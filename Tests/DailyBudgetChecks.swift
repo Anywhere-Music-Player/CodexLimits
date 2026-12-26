@@ -270,6 +270,7 @@ enum DailyBudgetChecks {
         var splitDay = resumed.usage.last!
         precondition(splitDay.split?.reset == time(refill) && splitDay.historyLabel == "1%" && splitDay.beforeResetLabel == "2%")
         precondition(splitDay.historyHelp.contains("Before reset") && splitDay.historyHelp.contains("3%"))
+        precondition(splitDay.openingLabel == "100%")
         splitDay.plan = 2
         precondition(splitDay.status == .under)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
@@ -293,6 +294,7 @@ enum DailyBudgetChecks {
         precondition(example.signal == .slowDown && example.signal.color == "red")
         record(24, 1, reset: refill + 168)
         let next = DailyHistory(defaults: defaults).budget(at: time(24), calendar: calendar)!
+        precondition(next.usage[5].openingRemaining == 100 && next.usage.last?.openingRemaining == 99)
         precondition(next.usage[5].historyLabel == "1%" && next.usage[5].beforeResetLabel == "2%" && next.usage.last?.split == nil)
         precondition(next.spent == 0 && next.usage[5].amount == 3 && next.usageLabel == "Used today")
         history.clear()
@@ -615,6 +617,7 @@ enum DailyBudgetChecks {
         }
         let past = DailyHistory(defaults: defaults).budget(at: time(191.95), calendar: calendar)!
         precondition(past.usage.compactMap(\.amount) == [2, 3, 4, 5, 6, 7, 8])
+        precondition(past.usage.compactMap(\.openingRemaining) == [99, 97, 94, 90, 85, 79, 72])
         precondition(past.usage.allSatisfy { !$0.partial })
         precondition(past.accessibilityLabel.contains("Used today"))
         precondition(past.usage.map(\.status) == [.under, .under, .under, .met, .over, .over, .under])
@@ -636,6 +639,7 @@ enum DailyBudgetChecks {
         record(13, 2, reset: 180)
         record(48, 10, reset: 180)
         let gap = read(48)!.usage
+        precondition(gap[5].openingRemaining == nil && gap[4].openingRemaining == 100)
         precondition(gap[4].amount == 7 && gap[4].partial)
         precondition(gap[5].amount == nil && gap[6].amount == 0)
         history.clear()

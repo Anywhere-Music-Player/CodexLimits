@@ -507,6 +507,7 @@ enum BudgetDiagnostics {
             "history": budget.usage.map { day -> [String: Any] in
                 var row: [String: Any] = ["date": iso.string(from: day.date), "partial": day.partial]
                 row["spent"] = day.amount
+                row["openingRemaining"] = day.openingRemaining
                 row["plan"] = day.plan
                 if let split = day.split {
                     row["reset"] = iso.string(from: split.reset)

@@ -28,6 +28,7 @@ struct DailyUsage: Codable, Identifiable {
         let after: Double
     }
     var split: Split?
+    var openingRemaining: Double?
     var id: Date { date }
 
     enum Status { case under, met, over, unknown }
@@ -130,7 +131,15 @@ final class DailyHistory {
               let interval = calendar.dateInterval(of: .day, for: samples[start].date) {
             let end = samples[start...].firstIndex { $0.date >= interval.end } ?? samples.endIndex
             defer { start = end }
-            guard interval.start >= cutoff, !totals.contains(where: { $0.date == interval.start }) else { continue }
+            guard interval.start >= cutoff else { continue }
+            let opening = openingRemaining(samples[start..<end], interval: interval)
+            if let index = totals.firstIndex(where: { $0.date == interval.start }) {
+                // Upgrade archived days only when the original baseline is still available.
+                if totals[index].openingRemaining == nil {
+                    totals[index].openingRemaining = opening
+                }
+                continue
+            }
             let points = readings(samples[start..<end], interval: interval)
             let last = samples[end - 1]
             let after = end < samples.endIndex ? samples[end] : next
@@ -146,9 +155,20 @@ final class DailyHistory {
                               target: Double(preferred), calendar: calendar)?.dailyPlan ?? Double(preferred)
             }
             totals.append(DailyUsage(date: interval.start, amount: points.last!.spent + extra,
-                                     partial: points[0].date > interval.start || unknownEnd, plan: plan, split: split))
+                                     partial: points[0].date > interval.start || unknownEnd, plan: plan, split: split,
+                                     openingRemaining: opening))
         }
         defaults.set(try? JSONEncoder().encode(totals), forKey: Self.totalsKey)
+    }
+
+    // Use the same midnight boundary as readings. A refill starts a new cycle at 100%.
+    private func openingRemaining(_ day: ArraySlice<Sample>, interval: DateInterval) -> Double? {
+        guard let first = day.first else { return nil }
+        if let reset = day.last?.refill, reset >= interval.start { return 100 }
+        if first.date == interval.start { return 100 - first.used }
+        guard let prior = samples[..<day.startIndex].last, !first.crossedReset(since: prior),
+              prior.used == first.used || first.date.timeIntervalSince(prior.date) <= 360 else { return nil }
+        return 100 - prior.used
     }
 
     // Split at the last refill, matching the active budget even across restarts.
@@ -215,7 +235,8 @@ final class DailyHistory {
             if offset == 0 {
                 return DailyUsage(date: date, amount: dailyPoints.last!.spent, partial: dailyPoints[0].date > interval.start,
                                   plan: weekly?.dailyPlan ?? Double(settings.percent),
-                                  split: usageSplit(dailyPoints, last: last, interval: interval))
+                                  split: usageSplit(dailyPoints, last: last, interval: interval),
+                                  openingRemaining: openingRemaining(day, interval: interval))
             }
             return totals.first { calendar.isDate($0.date, inSameDayAs: date) }
                 ?? DailyUsage(date: date, amount: nil, partial: false)

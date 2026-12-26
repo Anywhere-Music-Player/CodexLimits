@@ -413,7 +413,21 @@ extension DailyUsage {
         split.map { (partial ? "≥" : "") + budgetPercent($0.before) }
     }
 
+    var openingLabel: String? {
+        openingRemaining.map(budgetPercent)
+    }
+
+    var openingHelp: String {
+        guard let openingLabel else { return "" }
+        let title = split == nil ? String(localized: "Weekly balance at midnight") : String(localized: "Weekly balance at reset")
+        return title + "  " + openingLabel
+    }
+
     var historyHelp: String {
+        [openingHelp, usageHelp].filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
+    private var usageHelp: String {
         guard let split, let amount else {
             return plan.map { String(localized: "Plan") + " " + budgetPercent($0) } ?? ""
         }
@@ -440,18 +454,21 @@ private struct UsageHistoryChart: View {
         }
     }
 
-    private func bar(_ amount: Double, label: String, color: Color, peak: Double) -> some View {
+    private func bar(_ amount: Double, label: String, color: Color, scale: Double) -> some View {
         VStack(spacing: 2) {
             Text(label).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.65)
             RoundedRectangle(cornerRadius: 3)
                 .fill(color)
-                .frame(width: 19, height: max(2, 36 * amount / peak))
+                .frame(width: 19, height: max(2, amount * scale))
         }
     }
 
     var body: some View {
         let columnHeight: CGFloat = days.contains { $0.split != nil } ? 88 : 68
         let peak = max(1, days.compactMap(\.amount).max() ?? 0)
+        // Reserve space for both split labels without changing the menu height.
+        let splitPeak = days.filter { $0.split != nil }.compactMap(\.amount).max() ?? 0
+        let scale = splitPeak > 0 ? min(36 / peak, 26 / splitPeak) : 24 / peak
         VStack(alignment: .leading, spacing: 5) {
             Text("Daily usage").font(.system(size: 12, weight: .semibold))
             HStack(alignment: .bottom, spacing: 0) {
@@ -459,9 +476,9 @@ private struct UsageHistoryChart: View {
                     let today = day.date == days.last?.date
                     VStack(spacing: 3) {
                         if let amount = day.amount, let label = day.historyLabel {
-                            bar(day.split?.after ?? amount, label: label, color: barColor(day), peak: peak)
+                            bar(day.split?.after ?? amount, label: label, color: barColor(day), scale: scale)
                             if let split = day.split, let before = day.beforeResetLabel {
-                                bar(split.before, label: before, color: .secondary.opacity(0.55), peak: peak)
+                                bar(split.before, label: before, color: .secondary.opacity(0.55), scale: scale)
                             }
                         } else {
                             Text("–").padding(.bottom, 4)
@@ -477,12 +494,21 @@ private struct UsageHistoryChart: View {
                         .foregroundStyle(today ? Color.primary : Color.secondary)
                     }
                     .frame(width: 39, height: columnHeight, alignment: .bottom)
+                    .overlay(alignment: .top) {
+                        if let label = day.openingLabel {
+                            Text(label)
+                                .font(.system(size: 9))
+                                .foregroundStyle(.primary.opacity(0.8))
+                                .lineLimit(1).minimumScaleFactor(0.75)
+                                .accessibilityHidden(true)
+                        }
+                    }
                     .contentShape(Rectangle())
                     .help(day.historyHelp)
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel(day.split != nil ? day.historyHelp :
                         day.date.formatted(.dateTime.month().day()) + ", " +
-                        (day.historyLabel ?? String(localized: "No data")))
+                        (day.historyLabel ?? String(localized: "No data")) + " " + day.openingHelp)
                 }
             }
             .font(.system(size: 10))

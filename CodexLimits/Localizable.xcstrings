@@ -1246,6 +1246,8 @@
       }
     },
     "Reload page" : {},
+    "Weekly balance at midnight" : {},
+    "Weekly balance at reset" : {},
     "Before reset" : {},
     "After reset" : {},
     "Total" : {},
