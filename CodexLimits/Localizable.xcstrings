@@ -23,13 +23,13 @@
         }
       }
     },
-    "Below planned usage" : {
+    "Using less" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Below planned usage"
+            "value" : "Using less"
           }
         }
       }
@@ -254,13 +254,13 @@
         }
       }
     },
-    "Above plan" : {
+    "Using more" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Above plan"
+            "value" : "Using more"
           }
         }
       }
@@ -272,6 +272,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "On track"
+          }
+        }
+      }
+    },
+    "Too fast" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too fast"
           }
         }
       }

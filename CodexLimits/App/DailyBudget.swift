@@ -376,7 +376,7 @@ struct DailyBudget {
     var signal: BudgetSignal {
         if planStatus == .exhausted { return .exhausted }
         // A single small charge just after midnight or a refill is a poor forecast.
-        if spent <= allowance * 0.10 { return .starting }
+        if spent * 5 < allowance { return .starting }
         if paceTooFast && spent >= allowance * 0.75 { return .slowDown }
         if planStatus == .ahead { return .belowPlan }
         if planStatus == .onTrack { return .onTrack }

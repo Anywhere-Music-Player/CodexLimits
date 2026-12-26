@@ -426,7 +426,7 @@ enum DailyBudgetChecks {
         }
         record(17 + 41.0 / 60, 75, reset: almostThreeDays)
         let burst = read(17 + 41.0 / 60)!
-        precondition(burst.planStatus == .ahead && burst.guidance == "Below planned usage")
+        precondition(burst.planStatus == .ahead && burst.guidance == "Using less" && burst.guidanceStyle.symbol == "arrow.down")
         precondition(burst.usage.last?.plan == burst.allowance)
         precondition(burst.spent == 3 && abs(burst.paceRemaining - 6.34) < 0.005)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
@@ -468,10 +468,12 @@ enum DailyBudgetChecks {
         record(3, 74, reset: almostThreeDays)
         record(4, 74, reset: almostThreeDays)
         let warning = read(4)!
+        precondition(warning.guidance == "Using more" && warning.guidanceStyle.symbol == "arrow.up")
         precondition(warning.signal == .abovePlan && warning.adjusted)
         precondition(abs(warning.planMarker! - (1 - 4.0 / 24) * warning.planWidth) < 1e-9)
         record(5, 76, reset: almostThreeDays)
         let risk = read(5)!
+        precondition(risk.guidance == "Too fast" && risk.guidanceStyle.symbol == "arrow.up")
         precondition(risk.signal == .highRisk && risk.planMarker != nil)
         record(6, 83, reset: almostThreeDays)
         let over = read(6)!
@@ -675,6 +677,24 @@ enum DailyBudgetChecks {
         }
         monthHistory.clear()
         precondition(monthHistory.monthlyUsage(at: now, calendar: calendar).allSatisfy { $0.amount == nil })
+        history.clear()
+        history.settings.enabled = true
+        history.settings.percent = 14
+        record(0, 92, reset: 24)
+        record(refill, 0, reset: refill + 168)
+        let earlyHour = 2 + 19.0 / 60
+        record(earlyHour, 2, reset: refill + 168)
+        let early = read(earlyHour)!
+        precondition(early.remaining == 12 && early.planStatus == .behind)
+        precondition(early.guidance == "On track" && early.guidanceStyle.symbol == "checkmark")
+        precondition(early.signal.color == "green" && early.planMarker == nil)
+        record(2.4, 2.79, reset: refill + 168)
+        precondition(read(2.4)!.signal == .starting)
+        record(2.5, 2.8, reset: refill + 168)
+        precondition(read(2.5)!.signal == .abovePlan && read(2.5)!.planMarker != nil)
+        for sample in [early, burst, warning, risk, fast, over] {
+            precondition(NSImage(systemSymbolName: sample.guidanceStyle.symbol, accessibilityDescription: nil) != nil)
+        }
         print("Passed weekly outlook and daily budget checks")
     }
 }

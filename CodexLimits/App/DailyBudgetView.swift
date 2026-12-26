@@ -18,15 +18,18 @@ extension DailyBudget {
         return (partial ? "≤ " : "") + value
     }
 
-    var guidance: String {
-        if spendingReserve { return String(localized: "Using reserve") }
-        if remaining == 0 && overrun == 0 { return String(localized: "Pause today") }
+    var guidance: String { guidanceStyle.title }
+
+    var guidanceStyle: (title: String, symbol: String) {
+        if spendingReserve { return (String(localized: "Using reserve"), "minus.circle") }
+        if remaining == 0 && overrun == 0 { return (String(localized: "Pause today"), "pause.circle") }
         switch signal {
-        case .slowDown, .highRisk: return String(localized: "Slow down")
-        case .belowPlan: return String(localized: "Below planned usage")
-        case .onTrack, .starting: return String(localized: "On track")
-        case .abovePlan: return String(localized: "Above plan")
-        case .exhausted: return String(localized: "Over budget")
+        case .belowPlan: return (String(localized: "Using less"), "arrow.down")
+        case .onTrack, .starting: return (String(localized: "On track"), "checkmark")
+        case .abovePlan: return (String(localized: "Using more"), "arrow.up")
+        case .highRisk: return (String(localized: "Too fast"), "arrow.up")
+        case .slowDown: return (String(localized: "Slow down"), "exclamationmark.triangle")
+        case .exhausted: return (String(localized: "Over budget"), "exclamationmark.octagon")
         }
     }
 
@@ -258,8 +261,13 @@ struct DailyBudgetView: View {
                 }.stroke(style: StrokeStyle(lineWidth: 2, dash: [4, 3])).frame(width: 18, height: 1)
                 Text("Plan")
                 Spacer()
-                Text(budget.guidance).fontWeight(.semibold)
-                    .foregroundStyle(ink)
+                let style = budget.guidanceStyle
+                HStack(spacing: 3) {
+                    Image(systemName: style.symbol).accessibilityHidden(true)
+                    Text(style.title)
+                }
+                .fontWeight(.semibold)
+                .foregroundStyle(ink)
             }.font(.caption).foregroundStyle(.secondary)
             chart
             HStack {
