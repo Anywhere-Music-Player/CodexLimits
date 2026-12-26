@@ -15,57 +15,79 @@
 
 ## 📊 How much can I still use today?
 
-**Available today** tells you how much more you can spend while keeping your daily target for the days after today. It already includes your weekly reserve. Set **Daily budget** with the slider from 1% to 100% in one-point steps. The default is **13%**.
-
-The daily meter shows the remaining share of your preferred budget. Hatching marks the portion unavailable under the weekly plan. The vertical tick shows the planned remaining amount when the meter is yellow, orange or red. It disappears when the meter turns green. The green state uses the same configurable color as a weekly balance above 80%.
-
-**12% · +6.1%** means 12% remains today, of which 6.1% can be used immediately while staying within the dashed plan. The second number is rounded down to tenths and hidden for incomplete readings, warnings and reserve use.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BudgetWarning-Dark.png">
-    <img src="Docs/Images/BudgetWarning-Light.png" width="336" alt="At 19:37, the daily target will last until about 20:37 at the current pace. There are 5 points available including the reserve.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BudgetReserve-Dark.png">
-    <img src="Docs/Images/BudgetReserve-Light.png" width="336" alt="At 21:27, spending has reached 15% against a 13% target. One more point is available before the 16% ceiling.">
-  </picture>
-</p>
-<p align="center"><sub>26.12.6 · Sample data · Full-size HEIC · Before the target (<a href="Docs/Images/BudgetWarning-Light.heic">Light</a> · <a href="Docs/Images/BudgetWarning-Dark.heic">Dark</a>) · Using the reserve (<a href="Docs/Images/BudgetReserve-Light.heic">Light</a> · <a href="Docs/Images/BudgetReserve-Dark.heic">Dark</a>)</sub></p>
-
-- **At 19:37**, the app has recorded 11 points of spending. At 2 percentage points per hour, the remaining 2 points of the daily target would last until **20:37**. The weekly balance is 57%. Keeping 13% for each of the next four days sets aside 52%, leaving **5%** available today.
-- **At 21:27**, the meter reads **15% / 16% (+1%)**. You’ve used 2 points of the reserve and can still spend **1 point**. The ceiling stays at 16% even if you go over it.
-
-The chart expands below zero when you reach your daily target. Orange shows reserve use. Red below zero shows a shortfall. The dashed line follows an even pace to local midnight. **Current pace** uses up to the last hour of readings. A full weekly reset starts a fresh daily budget and pace calculation. **Used since reset** counts only the new cycle, while **Daily usage** keeps the entire calendar day. On a reset day, the lower gray bar shows usage before the reset and the upper colored bar shows usage since the reset. Each bar has its own percentage. Hover over the column for the reset time and total.
-
-Click **Budget details** to expand or collapse the forecasts in place. The menu remembers your choice across launches. The expanded section shows the pace needed to reach midnight, the time your daily target runs out, the amount reserved for later and the scheduled reset time.
-
-**Projected at reset** uses your average spending since the start of this weekly cycle. A positive value estimates how much will be left. A negative value estimates the shortfall if you keep that pace. For example, you can still have **1%** available today under your plan while your weekly average points to a **13.69%** shortfall at reset. The forecast needs at least ten minutes of cycle history.
-
-If tracking starts after midnight, **Since** shows when measurements began. **≤** and **≥** mark bounds on figures that depend on missing readings. **Available today** uses the live weekly balance and does not require a midnight reading.
-
-## 📅 Will your weekly limit last?
+Read **Available today** first. It shows what remains of today's plan. The left meter tracks your account limits. The right meter tracks your budget. Both count down.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BudgetOnTrack-Dark.png">
-    <img src="Docs/Images/BudgetOnTrack-Light.png" width="336" alt="With 53% left and 45% needed, the weekly reserve is +8%.">
+    <img src="Docs/Images/BudgetOnTrack-Light.png" width="336" alt="A weekly balance of 54% leaves 9% in the daily plan and 19% in reserve">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BudgetShortfall-Dark.png">
-    <img src="Docs/Images/BudgetShortfall-Light.png" width="336" alt="With 33% left and 45% needed, the weekly reserve is -12%.">
+    <img src="Docs/Images/BudgetShortfall-Light.png" width="336" alt="With 24% left, the daily plan drops from 13% to 9.33%. After spending 4%, 5.33% remains.">
   </picture>
 </p>
-<p align="center"><sub>26.12.6 · Sample data · Full-size HEIC · Surplus (<a href="Docs/Images/BudgetOnTrack-Light.heic">Light</a> · <a href="Docs/Images/BudgetOnTrack-Dark.heic">Dark</a>) · Shortfall (<a href="Docs/Images/BudgetShortfall-Light.heic">Light</a> · <a href="Docs/Images/BudgetShortfall-Dark.heic">Dark</a>)</sub></p>
+<p align="center"><sub>Full-size HEIC · Preferred budget (<a href="Docs/Images/BudgetOnTrack-Light.heic">Light</a> · <a href="Docs/Images/BudgetOnTrack-Dark.heic">Dark</a>) · Adjusted budget (<a href="Docs/Images/BudgetShortfall-Light.heic">Light</a> · <a href="Docs/Images/BudgetShortfall-Dark.heic">Dark</a>)</sub></p>
 
-Both examples show noon on Thursday with a reset at midnight on Monday. You’ve used **7% of 13%** today. The remaining 6 points plus three more days at 13% bring the total needed to **45%**.
+Both examples show **4% used today** with two full days after today. The preferred budget is **13%**.
 
-| Weekly allowance left | Weekly reserve | Available today |
-| --- | --- | --- |
-| 53% | +8% | 14% |
-| 33% | -12% | 0% |
+| What the menu shows | Left example | Right example |
+| --- | ---: | ---: |
+| Weekly balance at the start of today | 58% | 28% |
+| Weekly balance now | 54% | 24% |
+| Today's plan | 13% | 9.33% |
+| Available today | **9%** | **5.33%** |
+| Within plan right now | +6.2% | +3.3% |
 
-**Weekly reserve** is the balance after covering the unused part of today’s target and all future targets through reset. A partial final day counts only up to the reset time. If future days are already underfunded, **Daily from tomorrow** shows what you can spend each day if you stop now. In the second example, 33% over three days gives **11% per day**.
+On the right, 28% divided across three days gives about 9.33% per day. After spending 4%, you have 5.33% left today. The crossed-out 13% stays saved as your preference. Hatching shows the unavailable part of the meter. A partial final day counts only until the scheduled weekly reset.
+
+**9% · +6.2%** means you can use 6.2 of the remaining 9 percentage points now and stay within the dashed plan. The plus figure is part of the balance. It rounds down to tenths and disappears for incomplete readings, warnings and reserve use.
+
+Expand **Budget details** to see daily allocations, your weekly reserve and **What if I use more today?** Move the slider to preview how much you would borrow from later days. The preview leaves your settings and usage history untouched. The menu remembers whether you left the section open.
+
+<sub>26.12.7 · Examples use sample data. The app renders the charts, meters and settings. The surrounding menu layout and command rows are simulated. Times follow the local clock.</sub>
+
+## 🚦 When should I slow down?
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BudgetWarning-Dark.png">
+    <img src="Docs/Images/BudgetWarning-Light.png" width="336" alt="At 19:30, 11% of 13% is used and 2% remains until midnight">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/BudgetReserve-Dark.png">
+    <img src="Docs/Images/BudgetReserve-Light.png" width="336" alt="At 21:00, 15% is used against a 13% budget and 1% of reserve remains">
+  </picture>
+</p>
+<p align="center"><sub>Full-size HEIC · Pace warning (<a href="Docs/Images/BudgetWarning-Light.heic">Light</a> · <a href="Docs/Images/BudgetWarning-Dark.heic">Dark</a>) · Reserve (<a href="Docs/Images/BudgetReserve-Light.heic">Light</a> · <a href="Docs/Images/BudgetReserve-Dark.heic">Dark</a>)</sub></p>
+
+- **19:30 · Slow down.** You have spent 11% of 13%. The remaining 2 points must last 4½ hours, so aim for about 0.44 percentage points per hour (pp/h).
+- **21:00 · Using reserve.** You have spent 15% of 13%. The chart extends below zero. With 53% left and four more days at 13%, you can use **1% spare** before reducing a future day's plan.
+
+The dashed line follows an even pace. The solid line tracks what remains. A down arrow means **Using less**, an up arrow means **Using more**. Orange warns of a fast pace. Red calls for slowing down or flags an exhausted budget. The meter's plan marker disappears when the budget is green.
+
+**Current pace** uses up to the last hour of observations and needs at least ten minutes of readings. If tracking starts late, **Since** shows when it began. The symbols ≤ and ≥ mark bounds when readings are incomplete.
+
+## 📅 What happened on a reset day?
+
+A full refill restarts the daily budget and pace calculation. **Used since reset** counts only spending from the new cycle. **Daily usage** keeps the full calendar day, with separate bars for spending before and after the reset. For example, 2% before a refill and 14% after it give a daily total of 16%.
+
+The top row shows the weekly balance at midnight or immediately after a reset. Green means spending stayed below the day's plan, yellow means it matched, and red means it went over. Gray marks the earlier portion of a reset day or insufficient data. A dash means no reading. Hover over a bar for details.
+
+Choose **30 days** beside **Daily usage**, or open **Settings → Daily usage**. The local history shows each day's opening balance, spending, plan and reset time. Average and peak use complete days only, excluding today.
+
+<details>
+<summary>📈 View a full month of sample usage</summary>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/DailyUsage-Dark.png">
+    <img src="Docs/Images/DailyUsage-Light.png" width="630" alt="30 local days with a 12.21% daily average, a 20% peak and separate reset portions">
+  </picture>
+</p>
+<p align="center"><sub>Full-size HEIC · Daily usage (<a href="Docs/Images/DailyUsage-Light.heic">Light</a> · <a href="Docs/Images/DailyUsage-Dark.heic">Dark</a>)</sub></p>
+
+</details>
 
 ## ⏱️ Your limits at a glance
 
@@ -78,58 +100,54 @@ With the daily budget hidden, **86%** of the 5-hour allowance and **54%** of the
   </picture>
 </p>
 
-### 🌐 Global resets
+## 🌐 Plan until a global reset
+
+A public announcement can arrive before your account's weekly reset. **Refresh Now** and automatic refresh both check [Codex Resets](https://codex-resets.com/). A red countdown shows the upcoming time in your time zone. Open **Global resets** to see the announcement, its source and up to three recent public reports.
+
+When an announcement has a deadline before your weekly reset, choose **Plan until this reset** to plan against the remaining weekly balance. This is optional. Keep **Show daily budget** and **Show upcoming reset** enabled.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/GlobalResets-Dark.png">
-    <img src="Docs/Images/GlobalResets-Light.png" width="820" alt="CodexLimits menu with 86% and 54% remaining, a scheduled global reset and three recent reports from Codex Resets">
+    <img src="Docs/Images/GlobalResets-Light.png" width="336" alt="The Global resets submenu with Plan until this reset selected">
   </picture>
-</p>
-
-<p align="center"><sub>Demo · 19 December 2026, 15:20 in Kyiv. Native app views use sample data. The macOS menu layout and wallpaper are simulated.</sub></p>
-
-When [Codex Resets](https://codex-resets.com/) reports a scheduled global reset, a red countdown appears next to your limits. The second line shows the deadline in your time zone. Automatic refresh and Refresh Now check the same public feed. A post that confirms one reset can also announce a second one with a future deadline. If CodexLimits observes an early refill, it clears the countdown even if the public announcement is still visible.
-
-<p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/MenuBarAnnouncement-Dark.png">
-    <img src="Docs/Images/MenuBarAnnouncement-Light.png" width="820" alt="A global reset is due in about 11 hours, by 02:00 on 20 December">
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/GlobalPlan-Dark.png">
+    <img src="Docs/Images/GlobalPlan-Light.png" width="336" alt="86% left until 02:00, with 42 points within plan and 64% projected unused">
   </picture>
 </p>
+<p align="center"><sub>Full-size HEIC · Global resets (<a href="Docs/Images/GlobalResets-Light.heic">Light</a> · <a href="Docs/Images/GlobalResets-Dark.heic">Dark</a>) · Active plan (<a href="Docs/Images/GlobalPlan-Light.heic">Light</a> · <a href="Docs/Images/GlobalPlan-Dark.heic">Dark</a>)</sub></p>
 
-To spend the remaining weekly balance by a public deadline, check **Global resets → Plan until this reset**. This optional forecast replaces the daily meter and chart until that deadline, even across midnight. It uses the start of today or the most recent refill today as its baseline. The plus value is part of your remaining balance. The menu shows the hourly pace needed to use it all and the amount you would leave unused at your current pace.
+Here the plan runs from a refill at 01:00 until 02:00 the next morning. At 15:00, **86%** remains and **42 points** are within plan. To use all 86 points over the next 11 hours, the required pace is **7.82 pp/h**. At the current 2 pp/h, about **64%** would remain unused.
 
-A global reset is an announcement, not a guaranteed account refill. Your regular budget returns when you uncheck the option, the announcement changes or disappears, the deadline passes, or a refill is detected. Your preferred daily budget and calendar history stay intact.
+The plan starts at today's first reading or refill and can cross midnight. Turn it off to resume the regular daily budget. The app returns to that budget automatically when the announcement changes or disappears, the deadline passes or a refill is detected. Your preference and history stay intact.
 
-Open **Global resets** to see the announcement, its source and up to three recent regular resets. The times show when each report was published. Your own limits may refresh at a different time. Forecasts and personal reset credits never trigger the red countdown.
+**The announced time is an estimate.** Public report times can differ from your account's actual refill time. CodexLimits never counts a future refill as available usage.
 
 ## ⏳ Personal reset credits
 
-Open the menu to see how many resets you have available and when they expire. **Settings → General** shows the full local timestamps. CodexLimits never redeems a credit.
-
-<details>
-<summary>📅 See exact expiration times in General</summary>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/General-Dark.png">
-    <img src="Docs/Images/General-Light.png" width="820" alt="General settings showing three available credits with expiration dates in Kyiv time, launch at login and refresh intervals">
-  </picture>
-</p>
-
-</details>
-
-An orange reminder highlights the next reset credit to expire. Hourglasses mark every credit expiring within 24 hours.
+Open the menu to see how many credits are available. The orange reminder counts down to the first expiration within 24 hours. An hourglass marks each credit in that window. If the service supplies only a count, CodexLimits cannot show an expiration reminder. The app never redeems credits.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/PersonalResets-Dark.png">
-    <img src="Docs/Images/PersonalResets-Light.png" width="720" alt="Three available resets. Hourglasses mark the two that expire within 24 hours, in about 6 and 14 hours.">
+    <img src="Docs/Images/PersonalResets-Light.png" width="365" alt="Three available reset credits, one expiring in about six hours, and commands with keyboard shortcuts">
   </picture>
 </p>
+<p align="center"><sub>Full-size HEIC · Menu commands (<a href="Docs/Images/PersonalResets-Light.heic">Light</a> · <a href="Docs/Images/PersonalResets-Dark.heic">Dark</a>)</sub></p>
 
-The menu bar highlights the **next credit to expire**. The countdown switches from approximate hours to minutes in the final hour. When the credit expires or a refresh shows it was used, the reminder moves to the next eligible credit. A count without an expiration time cannot trigger a reminder.
+<details>
+<summary>📅 See exact expiration times in Settings → General</summary>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/General-Dark.png">
+    <img src="Docs/Images/General-Light.png" width="820" alt="Three personal reset credits, local expiration times, launch at login and automatic refresh">
+  </picture>
+</p>
+<p align="center"><sub>Full-size HEIC · General settings (<a href="Docs/Images/General-Light.heic">Light</a> · <a href="Docs/Images/General-Dark.heic">Dark</a>)</sub></p>
+
+</details>
 
 ### 🔍 Two countdowns, two different events
 
@@ -162,46 +180,48 @@ Both can appear together. Here, one credit expires at **21:20** and the global r
 
 ## 🎛️ Make the menu bar yours
 
-Click **30 days** beside **Daily usage** to open the local history directly. With the menu open, use **⌘R** to refresh, **⌘,** for Settings or **⌘Q** to quit.
+With the menu open, use **⌘R** to refresh, **⌘,** for Settings or **⌘Q** to quit. During a refresh, the command changes to **Refreshing…** and blocks duplicate requests.
 
-In **Settings → Menu bar**, choose percentages, progress meters or both. Try different text sizes in the live preview. Adjust the colors under **Usage colors**.
+In **Settings → Menu bar**, choose percentages, progress meters or both. Preview the text size and enable the reminders you want.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/MenuBarSettings-Dark.png">
-    <img src="Docs/Images/MenuBarSettings-Light.png" width="820" alt="Menu bar settings with a live preview, a 13% daily budget, reset reminders and text size controls">
+    <img src="Docs/Images/MenuBarSettings-Light.png" width="820" alt="Menu bar preview, daily budget, reset reminders and text size">
   </picture>
 </p>
-<p align="center"><sub>26.12.6 · Full-size HEIC · <a href="Docs/Images/MenuBarSettings-Light.heic">Light</a> · <a href="Docs/Images/MenuBarSettings-Dark.heic">Dark</a></sub></p>
+<p align="center"><sub>Full-size HEIC · Menu bar settings (<a href="Docs/Images/MenuBarSettings-Light.heic">Light</a> · <a href="Docs/Images/MenuBarSettings-Dark.heic">Dark</a>)</sub></p>
 
-- **Show daily budget** is on by default. The stepper here and the menu slider share the same target.
-- **Show upcoming reset** controls the red countdown and the announcement in the submenu. The history stays available either way.
-- **Show resets expiring within 24 hours** controls the orange reminder independently. Both switches are on by default.
+- **Show daily budget** starts enabled at 13%. Set a preference from 1% to 100% in one-point steps here or in **Budget details**.
+- **Show upcoming reset** controls the public announcement and countdown. The history remains available.
+- **Show resets expiring within 24 hours** controls the personal credit reminder independently.
 
 <details>
 <summary>🎨 Customize usage colors for light and dark mode</summary>
 
-Choose a color for each of the five remaining usage ranges. The sliders adjust hue, saturation and brightness across both palettes.
+Choose colors for five remaining balance ranges. The healthy color also applies to a green daily meter. Hue, saturation and brightness sliders adjust both palettes.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/UsageColors-Dark.png">
-    <img src="Docs/Images/UsageColors-Light.png" width="820" alt="Usage colors with light and dark previews, five color ranges and shared adjustment sliders">
+    <img src="Docs/Images/UsageColors-Light.png" width="820" alt="Light and dark previews, five color ranges and shared adjustment sliders">
   </picture>
 </p>
+<p align="center"><sub>Full-size HEIC · Usage colors (<a href="Docs/Images/UsageColors-Light.heic">Light</a> · <a href="Docs/Images/UsageColors-Dark.heic">Dark</a>)</sub></p>
 
 </details>
 
 ## 🖥️ Desktop widgets
 
-Choose **Classic**, **Segments** or **Ring** in **Settings → Themes**. Preview each design in both sizes and appearances, then open **Edit Widgets** on your Mac and add a small or medium **CodexLimits** widget.
+Choose **Classic**, **Segments** or **Ring** in **Settings → Themes**. Preview both sizes, then open **Edit Widgets** on your Mac and add a small or medium **CodexLimits** widget.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/Themes-Dark.png">
-    <img src="Themes.png" width="820" alt="Themes settings with Classic, Segments and Ring widgets in medium and small sizes">
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/WidgetThemes-Dark.png">
+    <img src="Docs/Images/WidgetThemes-Light.png" width="820" alt="Classic, Segments and Ring widgets in medium and small sizes">
   </picture>
 </p>
+<p align="center"><sub>Full-size HEIC · Widget themes (<a href="Docs/Images/WidgetThemes-Light.heic">Light</a> · <a href="Docs/Images/WidgetThemes-Dark.heic">Dark</a>)</sub></p>
 
 Keep the app running to refresh usage. Widgets read the latest saved values and show countdowns between updates. WidgetKit decides when to reload the timeline.
 
@@ -209,7 +229,7 @@ Keep the app running to refresh usage. Widgets read the latest saved values and 
 
 ## 🚀 Build and run
 
-You’ll need a Mac with Xcode that supports the JSON project format (tested with Xcode 27.3), an Apple Developer team for signing and a local Codex runtime. Install the ChatGPT desktop app with its bundled Codex executable or put Codex CLI in `/opt/homebrew/bin` or `/usr/local/bin`. CodexLimits also recognizes the older Codex desktop app. It doesn’t download a runtime.
+The app and widget use English. You’ll need a Mac with Xcode that supports the JSON project format (tested with Xcode 27.3), an Apple Developer team for signing and a local Codex runtime. Install the ChatGPT desktop app with its bundled Codex executable or put Codex CLI in `/opt/homebrew/bin` or `/usr/local/bin`. CodexLimits also recognizes the older Codex desktop app. It doesn’t download a runtime.
 
 Download the [latest release source](https://github.com/Anywhere-Music-Player/CodexLimits/releases/latest) or clone the repository.
 
@@ -235,8 +255,8 @@ Once signing works, run [`Scripts/install-local.sh`](Scripts/install-local.sh) f
 
 - **Sign-in.** The official Codex app-server handles the browser callback and token refresh. A dedicated `CODEX_HOME` in the app’s sandbox (`Application Support/CodexLimits/BrowserAuth`) keeps this login separate from ChatGPT and Codex CLI. Never share `auth.json`.
 - **Usage.** [CodexAppServer.swift](CodexLimits/Usage/CodexAppServer.swift) calls `account/rateLimits/read` over local stdio. The optional `rateLimitResetCredits` field supplies the count and any available expiration details. Checking usage starts no agent turns or inference requests.
-- **Daily budget.** While tracking is enabled, the app stores weekly usage readings and reset times locally. The daily usage chart shows today and the previous six calendar days. Green means below that day’s budget, yellow means the budget was met, and red means it was exceeded. Gray marks days with insufficient data. A dash means no data, and ≥ marks a partial total. Each new reading removes samples older than 50 hours. Settings > Daily usage shows a rolling 30-day history stored locally, including today. The opening balance is the weekly amount left at midnight or at the reset on a reset day. Missing readings are not counted as zero. Turning off Daily budget pauses recording. Signing in again clears this history.
-- **Widgets.** The app saves `usage_snapshot.json` in the shared App Group. The widget can read usage and status without access to your credentials.
+- **Daily budget.** The app keeps detailed readings for up to 50 hours and daily totals for a rolling 30 days, including today. Each day retains its recorded plan. Turning off the budget pauses recording. Signing in again clears local history.
+- **Widgets.** The app saves `usage_snapshot.json` in the shared App Group. The widget reads usage and status without credentials. The app watches for file changes instead of polling every second.
 - **Public reports.** [PublicResets.swift](CodexLimits/App/PublicResets.swift) checks the [Codex Resets status feed](https://codex-resets.com/api/v1/status) alongside usage refreshes without sending account data. Opening the submenu loads [recent reports](https://codex-resets.com/api/v1/resets?limit=10&order=desc) on demand and caches them in memory.
 
 ## 🛠️ Development
@@ -250,13 +270,11 @@ The app lives in [CodexLimits](CodexLimits/), shared models and storage in [Code
 | Login item behavior without changing system settings | `Scripts/check-launch-at-login.sh` |
 | Interactive browser sign-in and persistence in a separate sandbox | `Scripts/try-browser-login.sh` |
 
-Set `CODEX_LIMITS_RENDER_DIR` to an output directory for settings and widget previews or `CODEX_LIMITS_MENU_RENDER_DIR` for menu bar samples when running the presentation checks.
+Set `DAILY_RENDER_DIR` for sample budget charts, `CODEX_LIMITS_RENDER_DIR` to an output directory for settings and widget previews or `CODEX_LIMITS_MENU_RENDER_DIR` for menu bar samples when running the presentation checks.
 
 Edit the [Icon Composer project](CodexLimits/codex-limits.icon/) to change the app icon. The [README image](Docs/Images/AppIcon.png) is the 256 × 256 PNG exported from the compiled macOS icon (`icon_128x128@2x.png` in the icon set).
 
 Read the [contributor notes](AGENTS.md) before making changes. For bug reports, include reproduction steps, your Xcode version and the system details available in **Settings → About**.
-
-Released under the [MIT License](LICENSE).
 
 ## 🔎 Local budget diagnostics
 
@@ -264,4 +282,6 @@ Run `/Applications/CodexLimits.app/Contents/MacOS/CodexLimits --budget-diagnosti
 
 Run `/Applications/CodexLimits.app/Contents/MacOS/CodexLimits --reset-diagnostics` for the last public reset decision, schedule, setting and countdown text.
 
-Below 20% of the daily budget, the indicator stays green with a checkmark. From 20% onward, a down arrow means **Using less** than planned and a yellow up arrow means **Using more**. A pace projected to exhaust the budget triggers an orange **Too fast** warning when usage is above plan and at least 25% of the budget is spent. At 75% spent, a fast pace triggers red even if earlier spending was low. Exhaustion is red.
+In regular daily mode, below 20% of the budget, the indicator stays green with a checkmark. From 20% onward, a down arrow means **Using less** than planned and a yellow up arrow means **Using more**. A pace projected to exhaust the budget triggers an orange **Too fast** warning when usage is above plan and at least 25% of the budget is spent. At 75% spent, a fast pace triggers red even if earlier spending was low. Exhaustion is red.
+
+Released under the [MIT License](LICENSE).
