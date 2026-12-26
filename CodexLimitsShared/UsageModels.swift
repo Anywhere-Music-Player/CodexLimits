@@ -157,11 +157,14 @@ enum UsageSnapshotStore {
         try data.write(to: url, options: .atomic)
     }
 
-    private static var snapshotURL: URL? {
+    static var directory: URL? {
         FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: AppConfiguration.appGroupIdentifier)?
             .appendingPathComponent(AppConfiguration.snapshotDirectory, isDirectory: true)
-            .appendingPathComponent(AppConfiguration.snapshotFileName)
+    }
+
+    private static var snapshotURL: URL? {
+        directory?.appendingPathComponent(AppConfiguration.snapshotFileName)
     }
 }
 

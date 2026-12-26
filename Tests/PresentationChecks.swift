@@ -5,7 +5,29 @@ import WidgetKit
 @main
 struct PresentationChecks {
     @MainActor
+    static func checkSnapshotObservation() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let url = directory.appendingPathComponent(AppConfiguration.snapshotFileName)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var observed: Data?
+        guard let observer = AppState.observeSnapshots(in: directory, changed: {
+            observed = try? Data(contentsOf: url)
+        }) else { preconditionFailure("Could not observe the shared snapshot directory") }
+        defer { observer.cancel() }
+        for value in ["initial", "replacement", "next replacement"] {
+            let expected = Data(value.utf8)
+            try expected.write(to: url, options: .atomic)
+            let deadline = Date().addingTimeInterval(2)
+            while observed != expected && Date() < deadline {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+            }
+            precondition(observed == expected, "Missed an atomic snapshot replacement")
+        }
+    }
+
+    @MainActor
     static func main() throws {
+        try checkSnapshotObservation()
         var checks = 0
         func check(_ condition: @autoclosure () -> Bool, _ message: String) {
             precondition(condition(), message)

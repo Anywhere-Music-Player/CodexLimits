@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import Darwin
 import Foundation
 import WidgetKit
 
@@ -64,7 +65,7 @@ final class AppState: NSObject, ObservableObject {
     private var loginTask: Task<Void, Never>?
     private var refreshGeneration = UUID()
     private var refreshTask: Task<Void, Never>?
-    private var snapshotSyncTask: Task<Void, Never>?
+    private var snapshotObserver: DispatchSourceFileSystemObject?
 
     init(startsServices: Bool = true) {
         let storedSnapshot = UsageSnapshotStore.load()
@@ -77,8 +78,7 @@ final class AppState: NSObject, ObservableObject {
         self.statusMessage = storedSnapshot == nil
             ? String(localized: "content.notFetched")
             : String(localized: "status.updated")
-        self.isLoggedIn = (UserDefaults.standard.object(forKey: Self.loginStateKey) as? Bool)
-            ?? (storedSnapshot != nil)
+        self.isLoggedIn = loggedIn
         self.isMenuBarItemVisible = MenuBarSettings.isItemVisible
         self.showsPercentagesInMenuBar = MenuBarSettings.showsPercentages
         self.showsProgressInMenuBar = MenuBarSettings.showsProgress
@@ -223,7 +223,8 @@ final class AppState: NSObject, ObservableObject {
         publicResets.stop()
         loginTask?.cancel()
         refreshTask?.cancel()
-        snapshotSyncTask?.cancel()
+        snapshotObserver?.cancel()
+        snapshotObserver = nil
         browserService.stop()
     }
 
@@ -240,23 +241,39 @@ final class AppState: NSObject, ObservableObject {
     }
 
     private func startSnapshotSync() {
-        snapshotSyncTask?.cancel()
-        snapshotSyncTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(1))
-                guard !Task.isCancelled else { return }
-                self?.syncSnapshotFromSharedStore()
-            }
+        snapshotObserver?.cancel()
+        guard let directory = UsageSnapshotStore.directory else { return }
+        snapshotObserver = Self.observeSnapshots(in: directory) { [weak self] in
+            self?.syncSnapshotFromSharedStore()
         }
+        syncSnapshotFromSharedStore()
+    }
+
+    // Atomic saves replace the file, so observe its containing directory.
+    static func observeSnapshots(in directory: URL, changed: @escaping @MainActor () -> Void)
+        -> DispatchSourceFileSystemObject? {
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        } catch { return nil }
+        let descriptor = open(directory.path, O_EVTONLY)
+        guard descriptor >= 0 else { return nil }
+        let source = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: descriptor, eventMask: .write, queue: .main
+        )
+        source.setCancelHandler { close(descriptor) }
+        source.setEventHandler { MainActor.assumeIsolated { changed() } }
+        source.activate()
+        return source
     }
 
     private func syncSnapshotFromSharedStore() {
         guard let storedSnapshot = UsageSnapshotStore.load() else { return }
-        guard snapshot == nil || storedSnapshot.fetchedAt > snapshot!.fetchedAt else { return }
+        if let snapshot, storedSnapshot.fetchedAt <= snapshot.fetchedAt { return }
         snapshot = storedSnapshot
     }
 
     @objc private func handleSystemWake() {
+        startSnapshotSync()
         startAutoRefresh()
         WidgetCenter.shared.reloadTimelines(ofKind: AppConfiguration.widgetKind)
 

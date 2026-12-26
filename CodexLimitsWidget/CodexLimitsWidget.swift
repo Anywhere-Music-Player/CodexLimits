@@ -7,10 +7,11 @@ struct CodexLimitsTimelineProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (CodexLimitsEntry) -> Void) {
+        let snapshot = context.isPreview ? Self.placeholderSnapshot : UsageSnapshotStore.load()
         completion(CodexLimitsEntry(
             date: Date(),
-            snapshot: context.isPreview ? Self.placeholderSnapshot : UsageSnapshotStore.load(),
-            usageStatus: context.isPreview ? .ready : UsageStatusStore.load(hasSnapshot: UsageSnapshotStore.load() != nil)
+            snapshot: snapshot,
+            usageStatus: context.isPreview ? .ready : UsageStatusStore.load(hasSnapshot: snapshot != nil)
         ))
     }
 
