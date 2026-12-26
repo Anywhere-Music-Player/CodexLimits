@@ -403,6 +403,15 @@ struct DailyBudgetView: View {
 }
 
 extension DailyUsage {
+    var historyColor: Color {
+        switch status {
+        case .under: return .green
+        case .met: return .yellow
+        case .over: return .red
+        case .unknown: return .secondary.opacity(0.55)
+        }
+    }
+
     var historyLabel: String? {
         guard let amount else { return nil }
         if let split { return budgetPercent(split.after) }
@@ -445,15 +454,6 @@ extension DailyUsage {
 private struct UsageHistoryChart: View {
     let days: [DailyUsage]
 
-    private func barColor(_ day: DailyUsage) -> Color {
-        switch day.status {
-        case .under: return .green
-        case .met: return .yellow
-        case .over: return .red
-        case .unknown: return .secondary.opacity(0.55)
-        }
-    }
-
     private func bar(_ amount: Double, label: String, color: Color, scale: Double) -> some View {
         VStack(spacing: 2) {
             Text(label).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.65)
@@ -476,7 +476,7 @@ private struct UsageHistoryChart: View {
                     let today = day.date == days.last?.date
                     VStack(spacing: 3) {
                         if let amount = day.amount, let label = day.historyLabel {
-                            bar(day.split?.after ?? amount, label: label, color: barColor(day), scale: scale)
+                            bar(day.split?.after ?? amount, label: label, color: day.historyColor, scale: scale)
                             if let split = day.split, let before = day.beforeResetLabel {
                                 bar(split.before, label: before, color: .secondary.opacity(0.55), scale: scale)
                             }
@@ -517,7 +517,7 @@ private struct UsageHistoryChart: View {
     }
 }
 
-private func budgetPercent(_ amount: Double) -> String {
+func budgetPercent(_ amount: Double) -> String {
     (amount / 100).formatted(.percent.precision(.fractionLength(0...2)))
 }
 

@@ -419,7 +419,7 @@ struct PresentationChecks {
                     .write(to: URL(fileURLWithPath: "\(output)/resets-\(localeID)-\(dark ? "dark" : "light").png"))
             }
         }
-        for section in [SettingsSection.themes, .menuBar, .general, .colors, .account, .about] {
+        for section in SettingsSection.allCases {
             let root = SettingsView(state: state, selectedSection: section)
             let controller = NSHostingController(rootView: root)
             let window = NSWindow(contentViewController: controller)

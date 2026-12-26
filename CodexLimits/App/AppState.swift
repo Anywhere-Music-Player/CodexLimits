@@ -41,6 +41,10 @@ final class AppState: NSObject, ObservableObject {
         }
     }
 
+    func monthlyUsage(at date: Date) -> [DailyUsage] {
+        dailyHistory.monthlyUsage(at: date)
+    }
+
     var dailyBudget: DailyBudget? {
         guard usageStatus == .ready, let window = snapshot?.secondaryWindow,
               abs(window.limitWindowSeconds - 604800) <= 1 else { return nil }

@@ -66,6 +66,7 @@ private enum DashboardTheme {
 enum SettingsSection: String, CaseIterable, Identifiable {
     case general
     case menuBar
+    case dailyUsage
     case themes
     case colors
     case account
@@ -76,6 +77,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .general: String(localized: "General")
         case .menuBar: String(localized: "Menu bar")
+        case .dailyUsage: String(localized: "Daily usage")
         case .themes: String(localized: "Themes")
         case .colors: String(localized: "Usage colors")
         case .account: String(localized: "Account")
@@ -86,6 +88,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .general: .indigo
         case .menuBar: .blue
+        case .dailyUsage: .teal
         case .themes: .purple
         case .colors: .pink
         case .account: .green
@@ -97,6 +100,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         switch self {
         case .general: "gearshape"
         case .menuBar: "menubar.rectangle"
+        case .dailyUsage: "chart.bar.fill"
         case .themes: "square.grid.2x2"
         case .colors: "paintpalette"
         case .account: "person.crop.circle"
@@ -166,6 +170,10 @@ struct SettingsView: View {
             automationPanel
         case .menuBar:
             menuBarPanel
+        case .dailyUsage:
+            TimelineView(.everyMinute) { _ in
+                MonthlyUsageView(days: state.monthlyUsage(at: Date()), tracking: state.dailySettings.enabled)
+            }
         case .themes:
             widgetPanel
         case .colors:
@@ -962,5 +970,102 @@ private struct ResetNoticesPreview: View {
         } else if !hasUsage {
             Image("MenuBarIcon").renderingMode(.template)
         }
+    }
+}
+
+struct MonthlyUsageView: View {
+    let days: [DailyUsage]
+    let tracking: Bool
+
+    var body: some View {
+        let recorded = days.compactMap(\.amount)
+        let complete = days.dropLast().filter { !$0.partial }.compactMap(\.amount)
+        let peak = max(1, recorded.max() ?? 0)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Last 30 days").font(.headline)
+                Spacer()
+                if let first = days.first, let last = days.last {
+                    Text(first.date.formatted(date: .abbreviated, time: .omitted) + " – " + last.date.formatted(date: .abbreviated, time: .omitted))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            if !tracking {
+                Label("Recording paused. Enable Daily budget in Menu bar to resume.", systemImage: "pause.circle")
+                    .foregroundStyle(.secondary)
+            }
+            if recorded.isEmpty {
+                ContentUnavailableView("No usage recorded", systemImage: "chart.bar")
+            } else {
+                HStack(spacing: 12) {
+                    metric("Days recorded", String(recorded.count))
+                    metric("Daily average", complete.isEmpty ? "–" : budgetPercent(complete.reduce(0, +) / Double(complete.count)))
+                    metric("Highest day", complete.max().map(budgetPercent) ?? "–")
+                }
+                Text("Average and peak use complete days only. ≥ marks partial usage.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 9) {
+                    GridRow {
+                        Text("Date")
+                        Text("Opening").gridColumnAlignment(.trailing)
+                        Text("Daily usage")
+                        Text("Used").gridColumnAlignment(.trailing)
+                        Text("Plan").gridColumnAlignment(.trailing)
+                        Text("Reset")
+                    }
+                    .font(.caption.bold()).foregroundStyle(.secondary)
+                    Divider()
+                    ForEach(days.reversed()) { day in
+                        GridRow {
+                            Text(day.date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                                .fontWeight(day.id == days.last?.id ? .bold : .regular)
+                            Text(day.openingLabel ?? "–").foregroundStyle(.secondary)
+                            GeometryReader { box in
+                                if let amount = day.amount {
+                                    Capsule().fill(.quaternary)
+                                        .overlay(alignment: .leading) {
+                                            HStack(spacing: 0) {
+                                                if let split = day.split {
+                                                    Color.secondary.opacity(0.55).frame(width: box.size.width * split.before / peak)
+                                                }
+                                                day.historyColor.frame(width: box.size.width * (day.split?.after ?? amount) / peak)
+                                            }
+                                            .clipShape(Capsule())
+                                        }
+                                }
+                            }
+                            .frame(minWidth: 80, maxWidth: .infinity).frame(height: 8)
+                            .accessibilityHidden(true)
+                            Text(day.amount.map { (day.partial ? "≥" : "") + budgetPercent($0) } ?? "–")
+                                .fontWeight(.semibold)
+                            Text(day.plan.map(budgetPercent) ?? "–").foregroundStyle(.secondary)
+                            if let split = day.split {
+                                Label(split.reset.formatted(date: .omitted, time: .shortened), systemImage: "arrow.clockwise")
+                                    .font(.caption)
+                            } else {
+                                Text(" ").accessibilityHidden(true)
+                            }
+                        }
+                        .help(day.historyHelp)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .monospacedDigit()
+                Text("Opening shows the weekly balance at midnight or after a reset. Gray shows prior usage on reset days. Hover for details.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Label("Stored on this Mac. Signing in again clears history.", systemImage: "internaldrive")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func metric(_ title: LocalizedStringKey, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.title2.bold()).monospacedDigit()
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
     }
 }

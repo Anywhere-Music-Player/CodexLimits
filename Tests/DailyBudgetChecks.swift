@@ -645,6 +645,36 @@ enum DailyBudgetChecks {
         history.clear()
         record(48, 10, reset: 180)
         precondition(read(48)!.usage.dropLast().allSatisfy { $0.amount == nil })
+        history.clear()
+        for index in 0...32 {
+            let hour = Double(index * 24)
+            let base = Double(index % 7) * 10
+            let reset = Double((index / 7 + 1) * 168)
+            record(hour, base, reset: reset)
+            record(hour + 23.95, base + 10, reset: reset)
+        }
+        let now = time(32 * 24 + 23.95)
+        let monthHistory = DailyHistory(defaults: defaults)
+        let month = monthHistory.monthlyUsage(at: now, calendar: calendar)
+        precondition(month.count == 30 && month.first?.date == time(72))
+        precondition(month.compactMap(\.amount) == Array(repeating: 10.0, count: 30))
+        precondition(monthHistory.budget(at: now, calendar: calendar)?.usage.count == 7)
+        monthHistory.settings.enabled = false
+        precondition(monthHistory.monthlyUsage(at: now, calendar: calendar).last?.amount == 10)
+        let offline = monthHistory.monthlyUsage(at: time(34 * 24), calendar: calendar)
+        precondition(offline.suffix(2).allSatisfy { $0.amount == nil } && offline[27].partial)
+        if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
+            var preview = month
+            preview[29] = DailyUsage(date: month[29].date, amount: 3, partial: false, plan: 13, split: .init(reset: time(768 + refill), before: 2, after: 1), openingRemaining: 100)
+            let panel = MonthlyUsageView(days: preview, tracking: true)
+                .padding(20).frame(width: 610).background(Color(white: 0.11)).environment(\.colorScheme, .dark)
+            let renderer = ImageRenderer(content: panel)
+            renderer.scale = 1
+            try NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])!
+                .write(to: URL(fileURLWithPath: output).appendingPathComponent("month.png"))
+        }
+        monthHistory.clear()
+        precondition(monthHistory.monthlyUsage(at: now, calendar: calendar).allSatisfy { $0.amount == nil })
         print("Passed weekly outlook and daily budget checks")
     }
 }

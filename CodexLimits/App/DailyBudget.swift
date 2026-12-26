@@ -20,7 +20,7 @@ struct DailyBudgetSettings: Codable, Equatable {
 struct DailyUsage: Codable, Identifiable {
     let date: Date
     let amount: Double?
-    let partial: Bool
+    var partial: Bool
     var plan: Double? = nil
     struct Split: Codable {
         let reset: Date
@@ -44,6 +44,7 @@ struct DailyUsage: Codable, Identifiable {
 }
 
 final class DailyHistory {
+    static let historyDays = 30
     private static let totalsKey = "daily_totals_v1"
     private var totals: [DailyUsage]
     private static let settingsKey = "daily_schedule_v1"
@@ -124,7 +125,7 @@ final class DailyHistory {
     // Close each day on the next reading, even if the Mac slept through midnight.
     private func archive(before next: Sample, calendar: Calendar) {
         let today = calendar.startOfDay(for: next.date)
-        guard let cutoff = calendar.date(byAdding: .day, value: -6, to: today) else { return }
+        guard let cutoff = calendar.date(byAdding: .day, value: 1 - Self.historyDays, to: today) else { return }
         totals.removeAll { $0.date < cutoff || $0.date >= today }
         var start = samples.startIndex
         while start < samples.endIndex, samples[start].date < today,
@@ -204,8 +205,30 @@ final class DailyHistory {
         return points
     }
 
+    // The latest recorded day may still be open while tracking is paused or offline.
+    func monthlyUsage(at now: Date, calendar: Calendar = .current) -> [DailyUsage] {
+        let today = calendar.startOfDay(for: now)
+        var latest: DailyUsage?
+        if let last = samples.last, last.date <= now {
+            latest = makeBudget(at: last.date, calendar: calendar, lastRefill: nil)?.usage.last
+            if !calendar.isDate(last.date, inSameDayAs: today) || now.timeIntervalSince(last.date) >= 600 {
+                latest?.partial = true
+            }
+        }
+        return ((1 - Self.historyDays)...0).compactMap { offset in
+            guard let date = calendar.date(byAdding: .day, value: offset, to: today) else { return nil }
+            if let latest, latest.date == date { return latest }
+            return totals.first { $0.date == date } ?? DailyUsage(date: date, amount: nil, partial: false)
+        }
+    }
+
     func budget(at now: Date, calendar: Calendar = .current, lastRefill: Date? = nil) -> DailyBudget? {
-        guard settings.enabled, let last = samples.last, last.date <= now,
+        guard settings.enabled else { return nil }
+        return makeBudget(at: now, calendar: calendar, lastRefill: lastRefill)
+    }
+
+    private func makeBudget(at now: Date, calendar: Calendar, lastRefill: Date?) -> DailyBudget? {
+        guard let last = samples.last, last.date <= now,
               now.timeIntervalSince(last.date) < 600,
               let interval = calendar.dateInterval(of: .day, for: now),
               let index = samples.firstIndex(where: { $0.date >= interval.start }) else { return nil }
