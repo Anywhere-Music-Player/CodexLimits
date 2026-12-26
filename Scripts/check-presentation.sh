@@ -19,6 +19,7 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
 PLIST
 xcrun xcstringstool compile --output-directory "$bundle/Contents/Resources" CodexLimits/Localizable.xcstrings
 xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -module-cache-path "${SWIFT_MODULE_CACHE_PATH:-${TMPDIR:-/tmp}/codexlimits-swift-module-cache}" -parse-as-library -swift-version 5 \
+  -enable-upcoming-feature MemberImportVisibility \
   CodexLimitsShared/UsageModels.swift \
   CodexLimitsShared/CodexWidgetContentView.swift \
   CodexLimits/App/DailyBudget.swift CodexLimits/App/DailyBudgetView.swift \
