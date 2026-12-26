@@ -127,6 +127,7 @@ final class PublicResetMenu: NSObject, ObservableObject, NSMenuDelegate {
 
     private func updateCountdown(_ event: PublicReset?) {
         tick = nil
+        if resets.decision == "refilled" { sessionPlan = nil }
         countdown = showsUpcomingReset ? event.flatMap { PublicResetCountdown(event: $0, now: Date()) } : nil
         updatePlan()
         populateHistory(resets.history)

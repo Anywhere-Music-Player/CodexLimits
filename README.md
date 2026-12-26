@@ -282,6 +282,8 @@ Read the [contributor notes](AGENTS.md) before making changes. For bug reports, 
 
 Run `/Applications/CodexLimits.app/Contents/MacOS/CodexLimits --budget-diagnostics` to print the last menu bar update as JSON. Check the process ID and timestamps for freshness. The report includes the last seven daily totals, budget, pace, color and guidance. It stays in local preferences and is cleared when no budget is available. The command prints `{}` if there is no report.
 
+Run `/Applications/CodexLimits.app/Contents/MacOS/CodexLimits --recent-readings` to inspect the last 20 accepted weekly readings, including usage percentages, reset deadlines and observed refill times in UTC. After a refill, late readings from the previous weekly window are ignored.
+
 Run `/Applications/CodexLimits.app/Contents/MacOS/CodexLimits --reset-diagnostics` for the last public reset decision, schedule, setting and countdown text.
 
 In regular daily mode, below 20% of the budget, the indicator stays green with a checkmark. From 20% onward, a down arrow means **Using less** than planned and a yellow up arrow means **Using more**. A pace projected to exhaust the budget triggers an orange **Too fast** warning when usage is above plan and at least 25% of the budget is spent. At 75% spent, a fast pace triggers red even if earlier spending was low. Exhaustion is red.

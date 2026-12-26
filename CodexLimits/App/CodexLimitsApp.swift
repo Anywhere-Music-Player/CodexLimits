@@ -47,6 +47,10 @@ struct CodexLimitsApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {
+        if CommandLine.arguments.contains("--recent-readings") {
+            print(DailyHistory.recentReadings())
+            exit(0)
+        }
         if CommandLine.arguments.contains("--reset-diagnostics") {
             let report = UserDefaults.standard.dictionary(forKey: "lastResetPresentation_v1") ?? [:]
             let data = try? JSONSerialization.data(withJSONObject: report, options: [.sortedKeys])

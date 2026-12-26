@@ -80,7 +80,49 @@ final class DailyHistory {
             return prior.date < deadline && deadline <= date && reset > deadline
         }
     }
-    private var samples: [Sample]
+    private var samples: [Sample] = []
+    private var retiredDeadlines = Set<Date>()
+    // Allow for a few seconds of clock drift between requests for the same window.
+    private static let deadlineTolerance: TimeInterval = 60
+
+    // A late response from the previous weekly window can arrive after a full refill.
+    // Match the old deadline, not the amount spent. Heavy usage in the new window is valid.
+    private func isRetired(_ deadline: Date?) -> Bool {
+        guard let deadline else { return false }
+        return retiredDeadlines.contains { abs($0.timeIntervalSince(deadline)) <= Self.deadlineTolerance }
+    }
+
+    func isStaleWeeklyReading(_ snapshot: UsageSnapshot) -> Bool {
+        guard let window = snapshot.secondaryWindow,
+              abs(window.limitWindowSeconds - 604800) <= 1 else { return false }
+        return isRetired(window.resetAt)
+    }
+
+    private func applyTransition(to sample: inout Sample) {
+        guard let prior = samples.last else { return }
+        sample.refill = prior.refill
+        guard sample.crossedReset(since: prior) else { return }
+        if let old = prior.reset, let new = sample.reset, new.timeIntervalSince(old) > Self.deadlineTolerance {
+            retiredDeadlines.insert(old)
+        }
+        if let deadline = prior.reset, prior.date < deadline, deadline <= sample.date {
+            sample.refill = deadline
+        } else {
+            sample.refill = sample.date
+        }
+    }
+
+    // Inspect recent transitions without opening the live history or writing preferences.
+    static func recentReadings(defaults: UserDefaults = .standard) -> String {
+        guard let data = defaults.data(forKey: historyKey),
+              let rows = try? JSONDecoder().decode([Sample].self, from: data) else { return "[]" }
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys]
+        guard let result = try? encoder.encode(rows.suffix(20)) else { return "[]" }
+        return String(decoding: result, as: UTF8.self)
+    }
+
     var settings: DailyBudgetSettings {
         didSet {
             defaults.set(try? JSONEncoder().encode(settings), forKey: Self.settingsKey)
@@ -100,9 +142,29 @@ final class DailyHistory {
         totals = defaults.data(forKey: Self.totalsKey).flatMap {
             try? JSONDecoder().decode([DailyUsage].self, from: $0)
         } ?? []
-        samples = defaults.data(forKey: Self.historyKey).flatMap {
+        let stored: [Sample] = defaults.data(forKey: Self.historyKey).flatMap {
             try? JSONDecoder().decode([Sample].self, from: $0)
         } ?? []
+        // Replay the short sample buffer to repair late readings recorded by older builds.
+        // Preserve the first sample's refill if the preceding window has already aged out.
+        let calendar = Calendar.current
+        var repairedDays = Set<Date>()
+        for var sample in stored {
+            if isRetired(sample.reset) {
+                repairedDays.insert(calendar.startOfDay(for: sample.date))
+                continue
+            }
+            let originalRefill = sample.refill
+            applyTransition(to: &sample)
+            if sample.refill != originalRefill {
+                repairedDays.insert(calendar.startOfDay(for: sample.date))
+            }
+            samples.append(sample)
+        }
+        if !repairedDays.isEmpty {
+            totals.removeAll { repairedDays.contains($0.date) }
+            defaults.set(try? JSONEncoder().encode(samples), forKey: Self.historyKey)
+        }
         // Recover completed days still present in the pre-upgrade sample buffer.
         if let last = samples.last { archive(before: last, calendar: .current) }
     }
@@ -111,26 +173,19 @@ final class DailyHistory {
         totals.removeAll()
         defaults.removeObject(forKey: Self.totalsKey)
         samples.removeAll()
+        retiredDeadlines.removeAll()
         defaults.removeObject(forKey: Self.historyKey)
     }
 
     func record(_ snapshot: UsageSnapshot) {
-        guard settings.enabled, let window = snapshot.secondaryWindow,
+        guard settings.enabled, !isStaleWeeklyReading(snapshot), let window = snapshot.secondaryWindow,
               abs(window.limitWindowSeconds - 604800) <= 1,
               (0...100).contains(window.usedPercent),
               snapshot.fetchedAt > (samples.last?.date ?? .distantPast) else { return }
         let date = snapshot.fetchedAt
         var sample = Sample(date: date, used: window.usedPercent, reset: window.resetAt, preferred: settings.percent)
-        if let previous = samples.last {
-            sample.refill = previous.refill
-            if sample.crossedReset(since: previous) {
-                if let deadline = previous.reset, previous.date < deadline, deadline <= date {
-                    sample.refill = deadline
-                } else {
-                    sample.refill = date
-                }
-            }
-        }
+        retiredDeadlines = retiredDeadlines.filter { $0 > date.addingTimeInterval(-50 * 3600) }
+        applyTransition(to: &sample)
         if let previous = samples.last, !Calendar.current.isDate(previous.date, inSameDayAs: date) {
             archive(before: sample, calendar: .current)
         }

@@ -250,6 +250,64 @@ enum DailyBudgetChecks {
             precondition(read(20)!.planStatus == .behind && read(20)!.paceTooFast == (hours < 4))
         }
         history.clear()
+        // A full refill was followed by two late responses from the previous weekly window.
+        do {
+            let domain = "WeeklyTransition." + UUID().uuidString
+            let store = UserDefaults(suiteName: domain)!
+            defer { store.removePersistentDomain(forName: domain) }
+            let live = DailyHistory(defaults: store)
+            live.settings.percent = 14
+            let old = 144.8
+            let new = 168.475
+            func reading(_ hour: Double, _ used: Double, _ deadline: Double) -> UsageSnapshot {
+                UsageSnapshot(fetchedAt: time(hour), primaryWindow: nil,
+                              secondaryWindow: UsageWindow(kind: .secondary, usedPercent: used,
+                                                           resetAt: time(deadline), limitWindowSeconds: 604800))
+            }
+            let stale = reading(0.52, 73, old)
+            live.record(reading(0, 72, old))
+            live.record(reading(0.45, 73, old))
+            let plan = GlobalBudgetPlan(id: "before", deadline: time(2), budget: live.budget(at: time(0.45))!)!
+            live.record(reading(0.5, 0, new))
+            precondition(live.isStaleWeeklyReading(stale))
+            live.record(stale)
+            live.record(reading(0.54, 73, old + 3 / 3600.0))
+            let clean = live.budget(at: time(0.54), plan: plan)!
+            precondition(clean.globalPlan == nil && clean.weekly?.available == 100 && clean.remaining == 14)
+            precondition(clean.spent == 0 && clean.usage.last?.amount == 1 && clean.signal.color == "green")
+            live.record(reading(0.55, 0, new))
+            precondition(live.budget(at: time(0.55))?.reset == time(0.5))
+
+            // Recreate the on-disk history of the previous build, including the false second refill.
+            let key = "daily_samples_v1"
+            var rows = try JSONSerialization.jsonObject(with: store.data(forKey: key)!) as! [[String: Any]]
+            precondition(rows.count == 4)
+            rows[3]["refill"] = time(0.55).timeIntervalSinceReferenceDate
+            for hour in [0.52, 0.53] {
+                var late = rows[1]
+                late["date"] = time(hour).timeIntervalSinceReferenceDate
+                late["refill"] = time(0.5).timeIntervalSinceReferenceDate
+                rows.insert(late, at: rows.count - 1)
+            }
+            store.set(try JSONSerialization.data(withJSONObject: rows), forKey: key)
+            let repaired = DailyHistory(defaults: store)
+            let dayAfterRepair = repaired.budget(at: time(0.55))!
+            precondition(dayAfterRepair.reset == time(0.5) && dayAfterRepair.spent == 0)
+            precondition(dayAfterRepair.usage.last?.split?.before == 1 && dayAfterRepair.usage.last?.split?.after == 0)
+            precondition(repaired.monthlyUsage(at: time(0.55)).last?.amount == 1)
+            let reopened = DailyHistory(defaults: store)
+            precondition(reopened.isStaleWeeklyReading(stale))
+            reopened.record(reading(0.6, 1, new))
+            precondition(reopened.budget(at: time(0.6))?.remaining == 13)
+            reopened.record(reading(0.7, 73, new))
+            precondition(reopened.budget(at: time(0.7))?.spent == 73)
+            reopened.record(reading(24, 73, new))
+            let archived = reopened.monthlyUsage(at: time(24))[28]
+            precondition(archived.amount == 74 && archived.split?.before == 1 && archived.split?.after == 73)
+            reopened.clear()
+            precondition(!reopened.isStaleWeeklyReading(stale))
+        }
+
         // An early full refill restores the budget without rewriting the calendar day.
         let refill = 49.0 / 60
         record(0, 92, reset: 24)

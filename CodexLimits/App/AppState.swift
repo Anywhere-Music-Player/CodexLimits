@@ -73,7 +73,10 @@ final class AppState: NSObject, ObservableObject {
     private var snapshotObserver: DispatchSourceFileSystemObject?
 
     init(startsServices: Bool = true) {
-        let storedSnapshot = UsageSnapshotStore.load()
+        var storedSnapshot = UsageSnapshotStore.load()
+        if let stored = storedSnapshot, dailyHistory.isStaleWeeklyReading(stored) {
+            storedSnapshot = nil
+        }
         dailySettings = dailyHistory.settings
         self.snapshot = storedSnapshot
         let loggedIn = (UserDefaults.standard.object(forKey: Self.loginStateKey) as? Bool)
@@ -122,6 +125,8 @@ final class AppState: NSObject, ObservableObject {
         do {
             let newSnapshot = try await browserService.fetch()
             guard generation == refreshGeneration else { return }
+            // Keep the last accepted timestamp and balance for both the menu and widget.
+            guard !dailyHistory.isStaleWeeklyReading(newSnapshot) else { return }
             try UsageSnapshotStore.save(newSnapshot)
             snapshot = newSnapshot
             updateLoginState(true)
@@ -272,7 +277,8 @@ final class AppState: NSObject, ObservableObject {
     }
 
     private func syncSnapshotFromSharedStore() {
-        guard let storedSnapshot = UsageSnapshotStore.load() else { return }
+        guard let storedSnapshot = UsageSnapshotStore.load(),
+              !dailyHistory.isStaleWeeklyReading(storedSnapshot) else { return }
         if let snapshot, storedSnapshot.fetchedAt <= snapshot.fetchedAt { return }
         snapshot = storedSnapshot
     }
