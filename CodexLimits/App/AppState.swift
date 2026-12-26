@@ -13,12 +13,16 @@ final class AppState: NSObject, ObservableObject {
         didSet {
             if let snapshot { dailyHistory.record(snapshot) } else { dailyHistory.clear() }
             publicResets.observe(snapshot, previous: oldValue)
+            publicResetMenu.budgetDidChange()
             resetExpiry.update(snapshot?.resetCredits, status: usageStatus)
         }
     }
     @Published private(set) var usageStatus: UsageStatus {
         didSet {
-            if oldValue != usageStatus { resetExpiry.update(snapshot?.resetCredits, status: usageStatus) }
+            if oldValue != usageStatus {
+                resetExpiry.update(snapshot?.resetCredits, status: usageStatus)
+                publicResetMenu.budgetDidChange()
+            }
         }
     }
     @Published private(set) var statusMessage: String
@@ -39,6 +43,7 @@ final class AppState: NSObject, ObservableObject {
             if dailySettings.enabled, let snapshot, usageStatus == .ready {
                 dailyHistory.record(snapshot)
             }
+            if dailySettings.enabled != oldValue.enabled { publicResetMenu.budgetDidChange() }
         }
     }
 
@@ -193,7 +198,7 @@ final class AppState: NSObject, ObservableObject {
                 try Task.checkCancellation()
                 // A new login can select another account. Never retain the previous account's usage.
                 try UsageSnapshotStore.clear()
-                publicResetMenu.clearPlan()
+                publicResetMenu.resetPlanSession()
                 snapshot = nil
                 updateLoginState(true)
                 updateUsageStatus(.failed)

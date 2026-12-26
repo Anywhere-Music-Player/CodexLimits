@@ -235,12 +235,27 @@ enum PublicResetChecks {
         restarted.refresh()
         waitFor { reads == 1 }
         check(restarted.upcoming == nil, "A stale announcement must stay hidden after restart and usage")
-        let shared = PublicResets(defaults: defaults) { _ in status(alert, latest: "42") }
+        var announcement = alert
+        var requests = 0
+        let shared = PublicResets(defaults: defaults) { _ in
+            requests += 1
+            return status(announcement, latest: "42")
+        }
+        func refreshAnnouncement(_ next: String) {
+            announcement = next
+            let previous = requests
+            shared.refresh()
+            waitFor { requests > previous }
+        }
         defer { shared.stop() }
         shared.observe(nil, previous: nil)
         let daily = DailyHistory(defaults: defaults)
         daily.record(usage(70, due: 86400))
-        let sharedMenu = PublicResetMenu(resets: shared, defaults: defaults) { daily.budget(at: now) }
+        defaults.set(Data("legacy".utf8), forKey: "global_budget_plan_v1")
+        var hasBudget = false
+        let sharedMenu = PublicResetMenu(resets: shared, defaults: defaults) {
+            hasBudget ? daily.budget(at: now) : nil
+        }
         shared.refresh()
         waitFor { sharedMenu.countdown != nil }
         sharedMenu.recordPresentation(visible: true, defaults: defaults)
@@ -248,14 +263,36 @@ enum PublicResetChecks {
         check(report?["visible"] as? Bool == true && report?["title"] as? String == sharedMenu.countdown?.title,
               "Report the countdown from a shared announcement")
         let submenu = sharedMenu.historyItem.submenu!
-        check(sharedMenu.plan == nil && submenu.items[1].state == .off, "Planning must be opt-in")
-        submenu.performActionForItem(at: 1)
-        check(sharedMenu.plan?.opening == 30 && submenu.items[1].state == .on, "Plan with the available balance")
-        let restoredPlan = PublicResetMenu(resets: shared, defaults: defaults) { daily.budget(at: now) }
-        check(restoredPlan.plan == sharedMenu.plan, "Restore only for the same schedule")
+        check(defaults.object(forKey: "global_budget_plan_v1") == nil, "Discard previously saved plans")
+        check(sharedMenu.plan == nil && submenu.items[1].action == nil, "Wait for the first usable balance")
+        hasBudget = true
+        sharedMenu.budgetDidChange()
+        check(sharedMenu.plan?.opening == 30 && submenu.items[1].state == .on,
+              "Automatically select the announcement when the balance arrives")
+        sharedMenu.recordPresentation(visible: true, defaults: defaults)
+        check(defaults.dictionary(forKey: "lastResetPresentation_v1")?["planSelected"] == nil,
+              "Do not persist the checkbox in diagnostics")
         submenu.performActionForItem(at: 1)
         check(sharedMenu.plan == nil && submenu.items[1].state == .off, "Uncheck to restore regular budget")
+        sharedMenu.budgetDidChange()
+        refreshAnnouncement(alert)
+        sharedMenu.showsUpcomingReset = false
+        sharedMenu.showsUpcomingReset = true
+        check(sharedMenu.plan == nil && submenu.items[1].state == .off, "Refresh and visibility preserve opt-out")
+        refreshAnnouncement("null")
+        refreshAnnouncement(alert)
+        check(sharedMenu.plan == nil, "The same announcement must stay off when it returns")
+        let restoredPlan = PublicResetMenu(resets: shared, defaults: defaults) { daily.budget(at: now) }
+        check(restoredPlan.plan?.opening == 30, "A new session auto-selects even after manual opt-out")
         submenu.performActionForItem(at: 1)
+        check(sharedMenu.plan?.opening == 30 && submenu.items[1].state == .on, "Allow manually re-enabling")
+        check(defaults.object(forKey: "global_budget_plan_v1") == nil, "Manual actions must stay in memory")
+        submenu.performActionForItem(at: 1)
+        refreshAnnouncement(scheduled("null"))
+        check(sharedMenu.plan == nil, "Unknown timing must not activate a plan")
+        refreshAnnouncement(post("43", timing: ",\"status\":\"scheduled\",\"scheduled_for\":\"\(future)\""))
+        check(sharedMenu.plan?.id == "43" && submenu.items[1].state == .on,
+              "A different announcement starts checked in the same session")
         shared.observe(full, previous: prior)
         check(sharedMenu.plan == nil && restoredPlan.plan == nil, "An early refill ends the plan")
         check(sharedMenu.countdown == nil && shared.decision == "refilled", "Dismiss a shared announcement on refill")

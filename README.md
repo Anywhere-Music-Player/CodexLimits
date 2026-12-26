@@ -104,7 +104,9 @@ With the daily budget hidden, **86%** of the 5-hour allowance and **54%** of the
 
 A public announcement can arrive before your account's weekly reset. **Refresh Now** and automatic refresh both check [Codex Resets](https://codex-resets.com/). A red countdown shows the upcoming time in your time zone. Open **Global resets** to see the announcement, its source and up to three recent public reports.
 
-When an announcement has a deadline before your weekly reset, choose **Plan until this reset** to plan against the remaining weekly balance. This is optional. Keep **Show daily budget** and **Show upcoming reset** enabled.
+With **Show daily budget** and **Show upcoming reset** enabled, **Plan until this reset** turns on automatically when a public deadline falls before your weekly reset and you have usage left. Uncheck it under **Global resets** to return to your daily budget. It stays off for that announcement through refreshes, even if the connection drops. You can turn it back on at any time.
+
+The choice lasts only while CodexLimits is running. A new announcement or restarting the app starts a fresh plan if the deadline is still eligible.
 
 <p align="center">
   <picture>

@@ -4,7 +4,9 @@ import Combine
 @MainActor
 final class PublicResetMenu: NSObject, ObservableObject, NSMenuDelegate {
     private static let visibilityKey = "menu_bar_shows_upcoming_reset"
-    private static let planKey = "global_budget_plan_v1"
+    // A schedule can disappear during a failed refresh and return in the same launch.
+    private var skippedAnnouncements = Set<String>()
+    private var sessionPlan: GlobalBudgetPlan?
     private let dailyBudget: () -> DailyBudget?
     @Published private(set) var plan: GlobalBudgetPlan?
     private let defaults: UserDefaults?
@@ -27,6 +29,8 @@ final class PublicResetMenu: NSObject, ObservableObject, NSMenuDelegate {
         self.showsUpcomingReset = defaults?.object(forKey: Self.visibilityKey) as? Bool ?? true
         self.resets = resets
         super.init()
+        // Discard the plan persisted by earlier versions, including its opening balance.
+        defaults?.removeObject(forKey: "global_budget_plan_v1")
         historyItem.setMenuSymbol("globe")
         historyItem.submenu = historyMenu
         historyMenu.delegate = self
@@ -69,7 +73,6 @@ final class PublicResetMenu: NSObject, ObservableObject, NSMenuDelegate {
         report["checkedAt"] = resets.checkedAt.map(iso.string)
         report["scheduledFor"] = resets.received?.scheduledFor.map(iso.string)
         report["announcement"] = resets.received?.postURL?.absoluteString
-        report["planSelected"] = plan != nil
         report["title"] = countdown?.title
         report["subtitle"] = countdown?.subtitle
         defaults.set(report, forKey: "lastResetPresentation_v1")
@@ -80,45 +83,52 @@ final class PublicResetMenu: NSObject, ObservableObject, NSMenuDelegate {
         populateHistory(resets.history)
     }
 
-    func clearPlan() {
-        defaults?.removeObject(forKey: Self.planKey)
+    func resetPlanSession() {
+        skippedAnnouncements.removeAll()
+        sessionPlan = nil
         if plan != nil { plan = nil }
     }
 
-    private func restorePlan(for event: PublicReset?) {
-        guard let event, let deadline = event.scheduledFor, deadline > Date() else {
-            if ["waiting", "refreshFailed", "stopped"].contains(resets.decision) {
-                if plan != nil { plan = nil }
-            } else {
-                clearPlan()
-            }
-            return
+    private func eligiblePlan() -> GlobalBudgetPlan? {
+        guard let event = countdown?.event, let deadline = event.scheduledFor,
+              deadline > Date(), let budget = dailyBudget(),
+              let candidate = GlobalBudgetPlan(id: event.id, deadline: deadline, budget: budget) else { return nil }
+        // Keep the original time axis when a refresh crosses midnight.
+        if let sessionPlan, sessionPlan.id == event.id, sessionPlan.deadline == deadline {
+            return sessionPlan
         }
-        guard let data = defaults?.data(forKey: Self.planKey) else { return }
-        guard let saved = try? JSONDecoder().decode(GlobalBudgetPlan.self, from: data),
-              saved.id == event.id, saved.deadline == deadline else {
-            clearPlan()
-            return
-        }
-        if saved != plan { plan = saved }
+        return candidate
+    }
+
+    func budgetDidChange() {
+        guard countdown != nil else { return }
+        let previous = plan
+        updatePlan()
+        if previous != plan { populateHistory(resets.history) }
+    }
+
+    private func updatePlan() {
+        let candidate = eligiblePlan()
+        if let candidate { sessionPlan = candidate }
+        let selected = candidate.flatMap { skippedAnnouncements.contains($0.id) ? nil : $0 }
+        if selected != plan { plan = selected }
     }
 
     @objc private func togglePlan() {
+        guard let event = countdown?.event, event == resets.upcoming else { return }
         if plan != nil {
-            clearPlan()
-        } else if let event = countdown?.event, let deadline = event.scheduledFor,
-                  event == resets.upcoming, let budget = dailyBudget(),
-                  let selected = GlobalBudgetPlan(id: event.id, deadline: deadline, budget: budget) {
-            defaults?.set(try? JSONEncoder().encode(selected), forKey: Self.planKey)
-            plan = selected
+            skippedAnnouncements.insert(event.id)
+        } else {
+            skippedAnnouncements.remove(event.id)
         }
+        updatePlan()
         populateHistory(resets.history)
     }
 
     private func updateCountdown(_ event: PublicReset?) {
         tick = nil
-        restorePlan(for: showsUpcomingReset ? event : nil)
         countdown = showsUpcomingReset ? event.flatMap { PublicResetCountdown(event: $0, now: Date()) } : nil
+        updatePlan()
         populateHistory(resets.history)
         guard let event, let next = countdown?.nextChange else { return }
         // Wake only when the displayed duration changes.
@@ -131,9 +141,9 @@ final class PublicResetMenu: NSObject, ObservableObject, NSMenuDelegate {
         historyMenu.removeAllItems()
         if let countdown, let url = countdown.event.postURL {
             historyMenu.addItem(link(countdown.detail, url, symbol: "clock.badge.checkmark"))
-            if let deadline = countdown.event.scheduledFor {
+            if countdown.event.scheduledFor != nil {
                 let toggle = NSMenuItem(title: String(localized: "Plan until this reset"), action: nil, keyEquivalent: "")
-                if plan != nil || dailyBudget().flatMap({ GlobalBudgetPlan(id: countdown.event.id, deadline: deadline, budget: $0) }) != nil {
+                if plan != nil || eligiblePlan() != nil {
                     toggle.target = self
                     toggle.action = #selector(togglePlan)
                 }

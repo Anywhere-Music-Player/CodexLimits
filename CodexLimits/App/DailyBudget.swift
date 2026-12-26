@@ -44,7 +44,7 @@ struct DailyUsage: Codable, Identifiable {
 }
 
 // Freeze the opening pool and time axis for one announcement, including across midnight.
-struct GlobalBudgetPlan: Codable, Equatable {
+struct GlobalBudgetPlan: Equatable {
     let id: String
     let start: Date
     let deadline: Date

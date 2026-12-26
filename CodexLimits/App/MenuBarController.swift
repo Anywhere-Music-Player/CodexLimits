@@ -507,7 +507,6 @@ enum BudgetDiagnostics {
                 return row
             }
         ]
-        report["globalPlanDeadline"] = budget.globalPlan.map { iso.string(from: $0.deadline) }
         report["caption"] = budget.statusCaption.string
         report["availableNow"] = budget.availableNow
         report["pacePerHour"] = budget.pace
