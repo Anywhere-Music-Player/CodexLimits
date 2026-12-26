@@ -1,6 +1,19 @@
 import AppKit
 import Combine
 
+extension NSMenuItem {
+    @MainActor
+    func setMenuSymbol(_ name: String) {
+        image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        // Automatic visibility can suppress images even in status item menus.
+        #if compiler(>=6.4)
+        if #available(macOS 27.0, *) {
+            preferredImageVisibility = .visible
+        }
+        #endif
+    }
+}
+
 @MainActor
 final class MenuBarController: NSObject, NSMenuDelegate {
     private let state: AppState
@@ -88,22 +101,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         ).forEach { menu.addItem($0) }
         menu.addItem(publicResetMenu.historyItem)
         menu.addItem(.separator())
-        menu.addItem(makeItem(
-            String(localized: "content.refreshNow"),
-            systemImage: "arrow.clockwise",
-            action: #selector(refreshNow)
-        ))
-        menu.addItem(makeItem(
-            String(localized: "menu.openSettings"),
-            systemImage: "gearshape",
-            action: #selector(openSettings)
-        ))
-        menu.addItem(.separator())
-        menu.addItem(makeItem(
-            String(localized: "menu.quit"),
-            action: #selector(quit)
-        ))
-        menu.items.forEach { $0.target = self }
+        Self.commands(target: self, refreshing: state.isRefreshing, signingIn: state.isSigningIn)
+            .forEach { menu.addItem($0) }
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -111,19 +110,22 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         populateMenu(menu)
     }
 
-    private func makeItem(
-        _ title: String,
-        systemImage: String? = nil,
-        action: Selector
-    ) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-        if let systemImage {
-            item.image = NSImage(
-                systemSymbolName: systemImage,
-                accessibilityDescription: title
-            )
+    static func commands(target: AnyObject, refreshing: Bool, signingIn: Bool) -> [NSMenuItem] {
+        func command(_ title: String, _ symbol: String, _ key: String, _ action: Selector) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.target = target
+            item.setMenuSymbol(symbol)
+            return item
         }
-        return item
+        let refresh = command(refreshing ? String(localized: "Refreshing…") : String(localized: "content.refreshNow"),
+                              refreshing ? "hourglass" : "arrow.clockwise", "r", #selector(refreshNow))
+        refresh.isEnabled = !refreshing && !signingIn
+        return [
+            refresh,
+            command(String(localized: "menu.openSettings"), "gearshape", ",", #selector(openSettings)),
+            .separator(),
+            command(String(localized: "menu.quit"), "power", "q", #selector(quit))
+        ]
     }
 
     private func updateTitle(_ snapshot: UsageSnapshot?, showsProgress: Bool? = nil) {
@@ -309,22 +311,20 @@ enum MenuBarPresentation {
         timeZone: TimeZone = .autoupdatingCurrent
     ) -> [NSMenuItem] {
         let item = NSMenuItem(title: String(localized: "Usage limit resets"), action: nil, keyEquivalent: "")
-        item.image = NSImage(systemSymbolName: "arrow.counterclockwise.circle", accessibilityDescription: item.title)
+        item.setMenuSymbol("arrow.counterclockwise.circle")
         item.isEnabled = false
         var items = [item]
 
-        func addDetail(_ title: String, toolTip: String? = nil, expiring: Bool = false) {
+        func addDetail(_ title: String, toolTip: String? = nil, symbol: String = "questionmark.circle") {
             let detail = NSMenuItem(title: title, action: nil, keyEquivalent: "")
             detail.isEnabled = false
             detail.toolTip = toolTip
-            if expiring {
-                detail.image = NSImage(systemSymbolName: "hourglass", accessibilityDescription: nil)
-            }
+            detail.setMenuSymbol(symbol)
             items.append(detail)
         }
 
         guard usageStatus != .signedOut else {
-            addDetail(String(localized: "Sign in to fetch usage"))
+            addDetail(String(localized: "Sign in to fetch usage"), symbol: "person.crop.circle")
             return items + [.separator()]
         }
         guard let resetCredits else {
@@ -339,7 +339,7 @@ enum MenuBarPresentation {
         )
 
         if usageStatus == .failed {
-            addDetail(String(localized: "Refresh failed"))
+            addDetail(String(localized: "Refresh failed"), symbol: "exclamationmark.triangle")
         }
 
         let credits = resetCredits.availableCredits(at: date)
@@ -349,9 +349,9 @@ enum MenuBarPresentation {
                 let full = ResetExpiration.text(for: expiresAt, locale: locale, timeZone: timeZone)
                 if showExpiryWarnings, count > 0,
                    let warning = ResetExpiry(expiresAt: expiresAt, now: date, locale: locale, timeZone: timeZone) {
-                    addDetail("\(local) · \(warning.title)", toolTip: full, expiring: true)
+                    addDetail("\(local) · \(warning.title)", toolTip: full, symbol: "hourglass")
                 } else {
-                    addDetail(local, toolTip: full)
+                    addDetail(local, toolTip: full, symbol: "calendar")
                 }
             } else {
                 addDetail(String(localized: "Expiration not provided"))

@@ -162,6 +162,8 @@ enum PublicResetChecks {
         guard case .ready(let list) = resets.history else { preconditionFailure("Expected history") }
         check(list.map(\.id) == ["41", "39", "38"], "Show three distinct regular resets in API order")
         let menuItems = menu.historyItem.submenu!.items
+        check(menu.historyItem.image != nil && menuItems.allSatisfy { $0.isSeparatorItem || $0.image != nil },
+              "All reset menu entries have icons")
         check(menuItems.count == 9 && (menuItems.last?.representedObject as? URL) == PublicResetAPI.website,
               "Show report times, three reports, and source credit")
         check((menuItems[4].representedObject as? URL) == list[0].postURL, "Link each report to the original")

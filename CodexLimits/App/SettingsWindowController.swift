@@ -2,14 +2,17 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class SettingsWindowController: NSObject, NSWindowDelegate {
+final class SettingsWindowController: NSObject, NSWindowDelegate, ObservableObject {
     static let shared = SettingsWindowController()
 
     private var window: NSWindow?
 
-    func show() {
+    @Published var selectedSection: SettingsSection? = .general
+
+    func show(_ section: SettingsSection? = nil) {
+        if let section { selectedSection = section }
         if window == nil {
-            let controller = NSHostingController(rootView: SettingsView(state: .shared))
+            let controller = NSHostingController(rootView: SettingsRoot(navigation: self))
             let window = NSWindow(contentViewController: controller)
             window.title = String(localized: "window.settings.title")
             window.identifier = NSUserInterfaceItemIdentifier("settings")
@@ -25,5 +28,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+private struct SettingsRoot: View {
+    @ObservedObject var navigation: SettingsWindowController
+
+    var body: some View {
+        SettingsView(state: .shared, selectedSection: $navigation.selectedSection)
     }
 }

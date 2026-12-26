@@ -734,7 +734,7 @@ enum DailyBudgetChecks {
         precondition(GlobalBudgetPlan(id: "42", deadline: time(14), budget: ahead) == nil)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
             let panel = VStack(spacing: 6) {
-                DailyBudgetView(budget: planned)
+                DailyBudgetView(budget: planned, openHistory: {})
                 BudgetDetails(budget: planned)
             }.frame(width: 306).background(Color(white: 0.11)).environment(\.colorScheme, .dark)
             let renderer = ImageRenderer(content: panel)

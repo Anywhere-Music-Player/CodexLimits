@@ -162,6 +162,8 @@ Both can appear together. Here, one credit expires at **21:20** and the global r
 
 ## 🎛️ Make the menu bar yours
 
+Click **30 days** beside **Daily usage** to open the local history directly. With the menu open, use **⌘R** to refresh, **⌘,** for Settings or **⌘Q** to quit.
+
 In **Settings → Menu bar**, choose percentages, progress meters or both. Try different text sizes in the live preview. Adjust the colors under **Usage colors**.
 
 <p align="center">

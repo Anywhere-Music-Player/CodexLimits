@@ -114,7 +114,7 @@ struct SettingsView: View {
     @ObservedObject var state: AppState
     @ObservedObject private var launchAtLogin = LaunchAtLogin.shared
     @State private var refreshMinutes = RefreshIntervalSettings.currentMinutes
-    @State var selectedSection: SettingsSection? = .general
+    @Binding var selectedSection: SettingsSection?
     @State private var previewDark = false
     @State private var colorSettings = UsageColorSettingsStore.current
 

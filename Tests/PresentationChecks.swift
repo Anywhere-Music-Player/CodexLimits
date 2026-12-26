@@ -115,6 +115,21 @@ struct PresentationChecks {
                 .contains("04:19:06"), "Expiration formatting must use the selected time zone")
         let shortExpiration = ResetExpiration.shortText(for: firstExpiration, locale: ukrainian, timeZone: kyiv)
         _ = NSApplication.shared
+        let commandTarget = NSObject()
+        let commands = MenuBarController.commands(target: commandTarget, refreshing: false, signingIn: false)
+            .filter { !$0.isSeparatorItem }
+        check(commands.map(\.keyEquivalent) == ["r", ",", "q"], "Standard command shortcuts")
+        check(commands.allSatisfy { $0.target === commandTarget && $0.action != nil && $0.image != nil },
+              "All commands must have a symbol and an explicit action target")
+        #if compiler(>=6.4)
+        if #available(macOS 27.0, *) {
+            check(commands.allSatisfy { $0.preferredImageVisibility == .visible }, "Prefer visible symbols on macOS 27")
+        }
+        #endif
+        for (loading, login) in [(true, false), (false, true)] {
+            let busy = MenuBarController.commands(target: commandTarget, refreshing: loading, signingIn: login)
+            check(!busy[0].isEnabled && busy[0].image != nil && busy[1].isEnabled, "Block duplicate refresh only")
+        }
         try DailyBudgetChecks.run()
         let countdown = try PublicResetChecks.run()
         try ResetExpiryChecks.run(upcoming: countdown)
@@ -420,7 +435,7 @@ struct PresentationChecks {
             }
         }
         for section in SettingsSection.allCases {
-            let root = SettingsView(state: state, selectedSection: section)
+            let root = SettingsView(state: state, selectedSection: .constant(section))
             let controller = NSHostingController(rootView: root)
             let window = NSWindow(contentViewController: controller)
             window.setContentSize(NSSize(width: 980, height: 720))

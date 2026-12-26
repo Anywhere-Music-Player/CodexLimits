@@ -63,10 +63,12 @@ enum ResetExpiryChecks {
         model.update(credits, status: .ready)
         check(model.warning == ResetExpiry(expiresAt: expiry, now: clock), "Pick the nearest eligible credit")
         let items = MenuBarPresentation.resetCreditsSection(resetCredits: credits, usageStatus: .ready, date: clock)
-        check(items.dropFirst().filter { $0.image != nil }.count == 2, "Mark both expiring credits, once each")
+        let hourglass = NSImage(systemSymbolName: "hourglass", accessibilityDescription: nil)!.tiffRepresentation!
+        check(items.filter { !$0.isSeparatorItem }.allSatisfy { $0.image != nil }, "All credit rows have symbols")
+        check(items.dropFirst().filter { $0.image?.tiffRepresentation == hourglass }.count == 2, "Mark both expiring credits, once each")
         let plain = MenuBarPresentation.resetCreditsSection(resetCredits: credits, usageStatus: .ready,
                                                            date: clock, showExpiryWarnings: false)
-        check(plain.count == items.count && plain.dropFirst().allSatisfy { $0.image == nil },
+        check(plain.count == items.count && plain.dropFirst().allSatisfy { $0.image?.tiffRepresentation != hourglass },
               "The opt-out keeps ordinary expiration dates")
         let both = MenuBarPresentation.withResetNotices(beside: nil, upcoming: upcoming,
                                                        expiring: model.warning, textSize: .large)!

@@ -27,7 +27,7 @@ final class PublicResetMenu: NSObject, ObservableObject, NSMenuDelegate {
         self.showsUpcomingReset = defaults?.object(forKey: Self.visibilityKey) as? Bool ?? true
         self.resets = resets
         super.init()
-        historyItem.image = NSImage(systemSymbolName: "globe", accessibilityDescription: nil)
+        historyItem.setMenuSymbol("globe")
         historyItem.submenu = historyMenu
         historyMenu.delegate = self
 
@@ -130,13 +130,14 @@ final class PublicResetMenu: NSObject, ObservableObject, NSMenuDelegate {
     private func populateHistory(_ history: PublicResets.History) {
         historyMenu.removeAllItems()
         if let countdown, let url = countdown.event.postURL {
-            historyMenu.addItem(link(countdown.detail, url))
+            historyMenu.addItem(link(countdown.detail, url, symbol: "clock.badge.checkmark"))
             if let deadline = countdown.event.scheduledFor {
                 let toggle = NSMenuItem(title: String(localized: "Plan until this reset"), action: nil, keyEquivalent: "")
                 if plan != nil || dailyBudget().flatMap({ GlobalBudgetPlan(id: countdown.event.id, deadline: deadline, budget: $0) }) != nil {
                     toggle.target = self
                     toggle.action = #selector(togglePlan)
                 }
+                toggle.setMenuSymbol("scope")
                 toggle.state = plan == nil ? .off : .on
                 toggle.toolTip = String(localized: "Plan to use the remaining weekly limit by the announced time. The reset may change.")
                 historyMenu.addItem(toggle)
@@ -145,16 +146,16 @@ final class PublicResetMenu: NSObject, ObservableObject, NSMenuDelegate {
         }
         switch history {
         case .idle, .loading:
-            historyMenu.addItem(detail(String(localized: "Loading resets…")))
+            historyMenu.addItem(detail(String(localized: "Loading resets…"), symbol: "hourglass"))
         case .failed:
-            historyMenu.addItem(detail(String(localized: "Refresh failed")))
+            historyMenu.addItem(detail(String(localized: "Refresh failed"), symbol: "exclamationmark.triangle"))
         case .ready(let events):
             historyMenu.addItem(detail(events.isEmpty
                 ? String(localized: "No recent global resets")
                 : String(localized: "Public report times")))
             for event in events {
                 let title = event.announcedAt.formatted(date: .abbreviated, time: .shortened)
-                let item = event.postURL.map { link(title, $0) } ?? detail(title)
+                let item = event.postURL.map { link(title, $0, symbol: "calendar") } ?? detail(title, symbol: "calendar")
                 historyMenu.addItem(item)
             }
         }
@@ -166,17 +167,19 @@ final class PublicResetMenu: NSObject, ObservableObject, NSMenuDelegate {
         menu.addItem(link(String(localized: "Data from Codex Resets"), PublicResetAPI.website))
     }
 
-    private func detail(_ title: String) -> NSMenuItem {
+    private func detail(_ title: String, symbol: String = "clock.arrow.circlepath") -> NSMenuItem {
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.setMenuSymbol(symbol)
         item.isEnabled = false
         return item
     }
 
-    private func link(_ title: String, _ url: URL) -> NSMenuItem {
+    private func link(_ title: String, _ url: URL, symbol: String = "arrow.up.right.square") -> NSMenuItem {
         let item = NSMenuItem(title: title, action: #selector(openLink), keyEquivalent: "")
         item.representedObject = url
         item.target = self
-        item.image = NSImage(systemSymbolName: "arrow.up.right", accessibilityDescription: nil)
+        item.setMenuSymbol(symbol)
+        item.toolTip = url.absoluteString
         return item
     }
 

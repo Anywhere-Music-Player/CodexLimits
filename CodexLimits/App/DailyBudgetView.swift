@@ -138,13 +138,14 @@ struct DailyBudgetMenu: View {
     @ObservedObject var state: AppState
     let initial: DailyBudget
     var details = false
+    var openHistory: (() -> Void)?
 
     var body: some View {
         let budget = state.dailyBudget ?? initial
         if details {
             BudgetDetails(budget: budget, percent: $state.dailySettings.percent)
         } else {
-            DailyBudgetView(budget: budget)
+            DailyBudgetView(budget: budget, openHistory: openHistory)
         }
     }
 
@@ -160,7 +161,12 @@ struct DailyBudgetMenu: View {
     @MainActor
     func menuItem() -> NSMenuItem {
         let item = NSMenuItem()
-        let view = NSHostingView(rootView: self)
+        var content = self
+        content.openHistory = { [weak item] in
+            item?.menu?.cancelTracking()
+            DispatchQueue.main.async { SettingsWindowController.shared.show(.dailyUsage) }
+        }
+        let view = NSHostingView(rootView: content)
         view.setFrameSize(view.fittingSize)
         item.view = view
         return item
@@ -235,6 +241,7 @@ final class BudgetDisclosureView: NSView {
 
 struct DailyBudgetView: View {
     let budget: DailyBudget
+    var openHistory: (() -> Void)?
     private var accent: Color { Color(nsColor: budget.planColor()) }
     private var ink: Color { Color(nsColor: budget.planColor(text: true)) }
     var body: some View {
@@ -322,7 +329,7 @@ struct DailyBudgetView: View {
                 }
             }
             Divider()
-            UsageHistoryChart(days: budget.usage)
+            UsageHistoryChart(days: budget.usage, openHistory: openHistory)
             if let outlook = budget.weekly {
                 Divider()
                 HStack {
@@ -500,6 +507,7 @@ extension DailyUsage {
 
 private struct UsageHistoryChart: View {
     let days: [DailyUsage]
+    let openHistory: (() -> Void)?
 
     private func bar(_ amount: Double, label: String, color: Color, scale: Double) -> some View {
         VStack(spacing: 2) {
@@ -517,7 +525,27 @@ private struct UsageHistoryChart: View {
         let splitPeak = days.filter { $0.split != nil }.compactMap(\.amount).max() ?? 0
         let scale = splitPeak > 0 ? min(36 / peak, 26 / splitPeak) : 24 / peak
         VStack(alignment: .leading, spacing: 5) {
-            Text("Daily usage").font(.system(size: 12, weight: .semibold))
+            HStack(spacing: 5) {
+                Image(systemName: "chart.bar.fill").foregroundStyle(.secondary).accessibilityHidden(true)
+                Text("Daily usage")
+                Spacer()
+                if let openHistory {
+                    Button(action: openHistory) {
+                        HStack(spacing: 3) {
+                            Text("30 days")
+                            Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                        }
+                        .font(.caption.weight(.medium))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help("Open 30-day history")
+                    .accessibilityLabel("Open 30-day history")
+                }
+            }
+            .font(.system(size: 12, weight: .semibold))
+            .frame(width: 278)
             HStack(alignment: .bottom, spacing: 0) {
                 ForEach(days) { day in
                     let today = day.date == days.last?.date
