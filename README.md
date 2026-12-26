@@ -17,7 +17,9 @@
 
 **Available today** tells you how much more you can spend while keeping your daily target for the days after today. It already includes your weekly reserve. Set **Daily budget** with the slider from 1% to 100% in one-point steps. The default is **13%**.
 
-The daily meter shows the remaining share of your preferred budget. Hatching marks the portion unavailable under the weekly plan. The vertical tick shows the planned remaining amount when the meter is yellow, orange or red. It disappears when the meter turns green.
+The daily meter shows the remaining share of your preferred budget. Hatching marks the portion unavailable under the weekly plan. The vertical tick shows the planned remaining amount when the meter is yellow, orange or red. It disappears when the meter turns green. The green state uses the same configurable color as a weekly balance above 80%.
+
+**12% · +6.1%** means 12% remains today, of which 6.1% can be used immediately while staying within the dashed plan. The second number is rounded down to tenths and hidden for incomplete readings, warnings and reserve use.
 
 <p align="center">
   <picture>
@@ -87,7 +89,7 @@ With the daily budget hidden, **86%** of the 5-hour allowance and **54%** of the
 
 <p align="center"><sub>Demo · 19 December 2026, 15:20 in Kyiv. Native app views use sample data. The macOS menu layout and wallpaper are simulated.</sub></p>
 
-When [Codex Resets](https://codex-resets.com/) reports a scheduled global reset, a red countdown appears next to your limits. The second line shows the deadline in your time zone. If CodexLimits observes an early refill, it clears the countdown even if the public announcement is still visible.
+When [Codex Resets](https://codex-resets.com/) reports a scheduled global reset, a red countdown appears next to your limits. The second line shows the deadline in your time zone. Automatic refresh and Refresh Now check the same public feed. A post that confirms one reset can also announce a second one with a future deadline. If CodexLimits observes an early refill, it clears the countdown even if the public announcement is still visible.
 
 <p align="center">
   <picture>
@@ -95,6 +97,10 @@ When [Codex Resets](https://codex-resets.com/) reports a scheduled global reset,
     <img src="Docs/Images/MenuBarAnnouncement-Light.png" width="820" alt="A global reset is due in about 11 hours, by 02:00 on 20 December">
   </picture>
 </p>
+
+To spend the remaining weekly balance by a public deadline, check **Global resets → Plan until this reset**. This optional forecast replaces the daily meter and chart until that deadline, even across midnight. It uses the start of today or the most recent refill today as its baseline. The plus value is part of your remaining balance. The menu shows the hourly pace needed to use it all and the amount you would leave unused at your current pace.
+
+A global reset is an announcement, not a guaranteed account refill. Your regular budget returns when you uncheck the option, the announcement changes or disappears, the deadline passes, or a refill is detected. Your preferred daily budget and calendar history stay intact.
 
 Open **Global resets** to see the announcement, its source and up to three recent regular resets. The times show when each report was published. Your own limits may refresh at a different time. Forecasts and personal reset credits never trigger the red countdown.
 
@@ -253,5 +259,7 @@ Released under the [MIT License](LICENSE).
 ## 🔎 Local budget diagnostics
 
 Run `/Applications/CodexLimits.app/Contents/MacOS/CodexLimits --budget-diagnostics` to print the last menu bar update as JSON. Check the process ID and timestamps for freshness. The report includes the last seven daily totals, budget, pace, color and guidance. It stays in local preferences and is cleared when no budget is available. The command prints `{}` if there is no report.
+
+Run `/Applications/CodexLimits.app/Contents/MacOS/CodexLimits --reset-diagnostics` for the last public reset decision, schedule, setting and countdown text.
 
 Below 20% of the daily budget, the indicator stays green with a checkmark. From 20% onward, a down arrow means **Using less** than planned and a yellow up arrow means **Using more**. A pace projected to exhaust the budget triggers an orange **Too fast** warning when usage is above plan and at least 25% of the budget is spent. At 75% spent, a fast pace triggers red even if earlier spending was low. Exhaustion is red.

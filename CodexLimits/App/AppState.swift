@@ -46,14 +46,20 @@ final class AppState: NSObject, ObservableObject {
     }
 
     var dailyBudget: DailyBudget? {
+        budget(using: publicResetMenu.plan)
+    }
+
+    private func budget(using plan: GlobalBudgetPlan?) -> DailyBudget? {
         guard usageStatus == .ready, let window = snapshot?.secondaryWindow,
               abs(window.limitWindowSeconds - 604800) <= 1 else { return nil }
-        return dailyHistory.budget(at: Date(), lastRefill: publicResets.lastRefill)
+        return dailyHistory.budget(at: Date(), lastRefill: publicResets.lastRefill, plan: plan)
     }
 
     private let publicResets = PublicResets()
     let resetExpiry = ResetExpiryReminder(defaults: AppGroupDefaults.shared)
-    lazy var publicResetMenu = PublicResetMenu(resets: publicResets, defaults: AppGroupDefaults.shared)
+    lazy var publicResetMenu = PublicResetMenu(resets: publicResets, defaults: AppGroupDefaults.shared) { [weak self] in
+        self?.budget(using: nil)
+    }
     private let browserService = CodexAppServer()
     private var loginTask: Task<Void, Never>?
     private var refreshGeneration = UUID()
@@ -187,6 +193,7 @@ final class AppState: NSObject, ObservableObject {
                 try Task.checkCancellation()
                 // A new login can select another account. Never retain the previous account's usage.
                 try UsageSnapshotStore.clear()
+                publicResetMenu.clearPlan()
                 snapshot = nil
                 updateLoginState(true)
                 updateUsageStatus(.failed)

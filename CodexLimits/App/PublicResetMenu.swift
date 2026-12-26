@@ -4,6 +4,9 @@ import Combine
 @MainActor
 final class PublicResetMenu: NSObject, ObservableObject, NSMenuDelegate {
     private static let visibilityKey = "menu_bar_shows_upcoming_reset"
+    private static let planKey = "global_budget_plan_v1"
+    private let dailyBudget: () -> DailyBudget?
+    @Published private(set) var plan: GlobalBudgetPlan?
     private let defaults: UserDefaults?
     @Published var showsUpcomingReset: Bool {
         didSet {
@@ -18,7 +21,8 @@ final class PublicResetMenu: NSObject, ObservableObject, NSMenuDelegate {
     private var cancellables = Set<AnyCancellable>()
     private var tick: AnyCancellable?
 
-    init(resets: PublicResets, defaults: UserDefaults?) {
+    init(resets: PublicResets, defaults: UserDefaults?, dailyBudget: @escaping () -> DailyBudget? = { nil }) {
+        self.dailyBudget = dailyBudget
         self.defaults = defaults
         self.showsUpcomingReset = defaults?.object(forKey: Self.visibilityKey) as? Bool ?? true
         self.resets = resets
@@ -52,12 +56,68 @@ final class PublicResetMenu: NSObject, ObservableObject, NSMenuDelegate {
         }
     }
 
+    // Record only public schedule metadata and the last status item presentation.
+    func recordPresentation(visible: Bool, defaults: UserDefaults = .standard) {
+        let iso = ISO8601DateFormatter()
+        iso.timeZone = .current
+        var report: [String: Any] = [
+            "pid": ProcessInfo.processInfo.processIdentifier,
+            "renderedAt": iso.string(from: Date()),
+            "decision": resets.decision, "enabled": showsUpcomingReset,
+            "visible": visible && countdown != nil
+        ]
+        report["checkedAt"] = resets.checkedAt.map(iso.string)
+        report["scheduledFor"] = resets.received?.scheduledFor.map(iso.string)
+        report["announcement"] = resets.received?.postURL?.absoluteString
+        report["planSelected"] = plan != nil
+        report["title"] = countdown?.title
+        report["subtitle"] = countdown?.subtitle
+        defaults.set(report, forKey: "lastResetPresentation_v1")
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         resets.loadHistory()
+        populateHistory(resets.history)
+    }
+
+    func clearPlan() {
+        defaults?.removeObject(forKey: Self.planKey)
+        if plan != nil { plan = nil }
+    }
+
+    private func restorePlan(for event: PublicReset?) {
+        guard let event, let deadline = event.scheduledFor, deadline > Date() else {
+            if ["waiting", "refreshFailed", "stopped"].contains(resets.decision) {
+                if plan != nil { plan = nil }
+            } else {
+                clearPlan()
+            }
+            return
+        }
+        guard let data = defaults?.data(forKey: Self.planKey) else { return }
+        guard let saved = try? JSONDecoder().decode(GlobalBudgetPlan.self, from: data),
+              saved.id == event.id, saved.deadline == deadline else {
+            clearPlan()
+            return
+        }
+        if saved != plan { plan = saved }
+    }
+
+    @objc private func togglePlan() {
+        if plan != nil {
+            clearPlan()
+        } else if let event = countdown?.event, let deadline = event.scheduledFor,
+                  event == resets.upcoming, let budget = dailyBudget(),
+                  let selected = GlobalBudgetPlan(id: event.id, deadline: deadline, budget: budget) {
+            defaults?.set(try? JSONEncoder().encode(selected), forKey: Self.planKey)
+            plan = selected
+        }
+        populateHistory(resets.history)
     }
 
     private func updateCountdown(_ event: PublicReset?) {
         tick = nil
+        restorePlan(for: showsUpcomingReset ? event : nil)
         countdown = showsUpcomingReset ? event.flatMap { PublicResetCountdown(event: $0, now: Date()) } : nil
         populateHistory(resets.history)
         guard let event, let next = countdown?.nextChange else { return }
@@ -71,6 +131,16 @@ final class PublicResetMenu: NSObject, ObservableObject, NSMenuDelegate {
         historyMenu.removeAllItems()
         if let countdown, let url = countdown.event.postURL {
             historyMenu.addItem(link(countdown.detail, url))
+            if let deadline = countdown.event.scheduledFor {
+                let toggle = NSMenuItem(title: String(localized: "Plan until this reset"), action: nil, keyEquivalent: "")
+                if plan != nil || dailyBudget().flatMap({ GlobalBudgetPlan(id: countdown.event.id, deadline: deadline, budget: $0) }) != nil {
+                    toggle.target = self
+                    toggle.action = #selector(togglePlan)
+                }
+                toggle.state = plan == nil ? .off : .on
+                toggle.toolTip = String(localized: "Plan to use the remaining weekly limit by the announced time. The reset may change.")
+                historyMenu.addItem(toggle)
+            }
             historyMenu.addItem(.separator())
         }
         switch history {

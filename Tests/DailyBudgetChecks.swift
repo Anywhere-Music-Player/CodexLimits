@@ -378,6 +378,7 @@ enum DailyBudgetChecks {
                 let chart = critical.planColor().usingColorSpace(.sRGB)!
                 precondition(caption.usingColorSpace(.sRGB) == chart)
                 precondition(chart.greenComponent > chart.redComponent)
+                precondition(chart == MenuBarPresentation.metricColor(.resolve(98)).usingColorSpace(.sRGB))
             }
         }
         record(2, 57, reset: deadline)
@@ -404,7 +405,8 @@ enum DailyBudgetChecks {
             precondition(abs(current.meterFraction - current.remaining / 13) < 1e-9)
             precondition(outlook.days[1].fraction == 1 && outlook.days[2].fraction < 1)
             let label = 0.0734.formatted(.percent.precision(.fractionLength(2)))
-            precondition(current.statusCaption.string == label && current.advice == label)
+            precondition(current.statusCaption.string.hasPrefix(label + " · ") && current.advice == label)
+            precondition(current.availableNow! <= current.planDelta && current.availableNow! <= current.remaining)
             precondition(current.planMarker == nil && current.adjusted)
             precondition(abs(current.allowance - 9.33766) < 0.00001)
             precondition(abs(current.chartPoints().last!.y * current.planWidth - current.meterFraction) < 1e-9)
@@ -695,6 +697,63 @@ enum DailyBudgetChecks {
         for sample in [early, burst, warning, risk, fast, over] {
             precondition(NSImage(systemSymbolName: sample.guidanceStyle.symbol, accessibilityDescription: nil) != nil)
         }
+        history.clear()
+        record(0, 92, reset: 24)
+        record(refill, 0, reset: refill + 168)
+        record(13.25, 1, reset: refill + 168)
+        record(14.25, 2, reset: refill + 168)
+        let ahead = read(14.25)!
+        precondition(ahead.availableNow == 6.1 && ahead.statusCaption.string == "12% · +" + budgetPercent(6.1))
+        precondition(early.availableNow == nil && observed.availableNow == nil && over.availableNow == nil)
+        if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
+            for dark in [true, false] {
+                NSAppearance(named: dark ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance {
+                    let pair = MenuBarPresentation.usageImage(windows: [
+                        UsageWindow(kind: .secondary, usedPercent: 2, resetAt: nil, limitWindowSeconds: 604800)
+                    ], showsPercentages: true, showsProgress: true, textSize: .small,
+                       subtitle: NSAttributedString(string: "Updated: 14:15", attributes: MenuBarPresentation.captionAttributes()),
+                       dimsTitle: false, daily: ahead)
+                    let image = MenuBarPresentation.notice(title: "Reset in ~12h", subtitle: "27/12 02:00",
+                                                           color: .systemRed, beside: pair, textSize: .small)
+                    let renderer = ImageRenderer(content: Image(nsImage: image).padding(6)
+                        .background(Color(white: dark ? 0.13 : 0.95)).environment(\.colorScheme, dark ? .dark : .light))
+                    renderer.scale = 3
+                    try! NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])!
+                        .write(to: URL(fileURLWithPath: output).appendingPathComponent(dark ? "notice-dark.png" : "notice-light.png"))
+                }
+            }
+        }
+        let global = GlobalBudgetPlan(id: "42", deadline: time(26), budget: ahead)!
+        let planned = history.budget(at: time(14.25), calendar: calendar, plan: global)!
+        precondition(planned.globalPlan != nil && planned.deadline == time(26))
+        precondition(planned.remaining == 98 && planned.allowance == 100 && !planned.adjusted)
+        precondition(planned.usage.last?.plan == 14 && planned.preferred == 14)
+        precondition(abs(planned.target! - 98 / 11.75) < 1e-8)
+        precondition(planned.availableNow == 51.3 && planned.planEndX == 1)
+        precondition(GlobalBudgetPlan(id: "42", deadline: time(180), budget: ahead) == nil)
+        precondition(GlobalBudgetPlan(id: "42", deadline: time(14), budget: ahead) == nil)
+        if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
+            let panel = VStack(spacing: 6) {
+                DailyBudgetView(budget: planned)
+                BudgetDetails(budget: planned)
+            }.frame(width: 306).background(Color(white: 0.11)).environment(\.colorScheme, .dark)
+            let renderer = ImageRenderer(content: panel)
+            renderer.scale = 2
+            try NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])!
+                .write(to: URL(fileURLWithPath: output).appendingPathComponent("global.png"))
+        }
+        record(15.25, 80, reset: refill + 168)
+        let tooFast = history.budget(at: time(15.25), calendar: calendar, plan: global)!
+        precondition(tooFast.signal == .slowDown && tooFast.availableNow == nil)
+        precondition(tooFast.planDelta < 0 && tooFast.depletion! < tooFast.deadline)
+        record(23.99, 85, reset: refill + 168)
+        record(24, 85, reset: refill + 168)
+        record(25, 90, reset: refill + 168)
+        let afterMidnight = history.budget(at: time(25), calendar: calendar, plan: global)!
+        precondition(afterMidnight.remaining == 10 && afterMidnight.target == 10 && afterMidnight.spent == 90)
+        precondition(afterMidnight.usage.last?.amount == 5 && read(25)!.spent == 5)
+        record(26, 90, reset: refill + 168)
+        precondition(history.budget(at: time(26), calendar: calendar, plan: global)?.globalPlan == nil)
         print("Passed weekly outlook and daily budget checks")
     }
 }

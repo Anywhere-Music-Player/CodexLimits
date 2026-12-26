@@ -58,7 +58,9 @@ enum PublicResetChecks {
         let active = try upcoming(status(alert))
         check(active?.id == "42" && active?.isDeadline == true, "Recognize an explicit deadline")
         check(try upcoming(status("null")) == nil, "Never use latest_reset or active_watch as a schedule")
-        check(try upcoming(status(alert, latest: "42")) == nil, "Completed ID cannot trigger a warning")
+        check(try upcoming(status(alert, latest: "42")) == active, "One post can also schedule a future reset")
+        check(try upcoming(status(scheduled("null"), latest: "42")) == nil, "Do not repeat an undated completed post")
+        check(try upcoming(status(scheduled("\"\(posted)\""), latest: "42")) == nil, "Do not repeat an elapsed deadline")
         check(try upcoming(status(scheduled("\"\(posted)\""))) == nil, "Hide overdue announcements")
         check(try upcoming(status(scheduled("\"\(generated)\""))) == nil, "Hide at the exact deadline")
         let approximate = try upcoming(status(alert.replacingOccurrences(of: "by 4pm", with: "around 4pm")))!
@@ -160,9 +162,9 @@ enum PublicResetChecks {
         guard case .ready(let list) = resets.history else { preconditionFailure("Expected history") }
         check(list.map(\.id) == ["41", "39", "38"], "Show three distinct regular resets in API order")
         let menuItems = menu.historyItem.submenu!.items
-        check(menuItems.count == 8 && (menuItems.last?.representedObject as? URL) == PublicResetAPI.website,
+        check(menuItems.count == 9 && (menuItems.last?.representedObject as? URL) == PublicResetAPI.website,
               "Show report times, three reports, and source credit")
-        check((menuItems[3].representedObject as? URL) == list[0].postURL, "Link each report to the original")
+        check((menuItems[4].representedObject as? URL) == list[0].postURL, "Link each report to the original")
         check((menuItems[0].representedObject as? URL) == active?.postURL &&
               !menuItems[0].title.contains("@"), "Keep a neutral announcement link in the existing submenu")
         menu.showsUpcomingReset = false
@@ -231,6 +233,30 @@ enum PublicResetChecks {
         restarted.refresh()
         waitFor { reads == 1 }
         check(restarted.upcoming == nil, "A stale announcement must stay hidden after restart and usage")
+        let shared = PublicResets(defaults: defaults) { _ in status(alert, latest: "42") }
+        defer { shared.stop() }
+        shared.observe(nil, previous: nil)
+        let daily = DailyHistory(defaults: defaults)
+        daily.record(usage(70, due: 86400))
+        let sharedMenu = PublicResetMenu(resets: shared, defaults: defaults) { daily.budget(at: now) }
+        shared.refresh()
+        waitFor { sharedMenu.countdown != nil }
+        sharedMenu.recordPresentation(visible: true, defaults: defaults)
+        let report = defaults.dictionary(forKey: "lastResetPresentation_v1")
+        check(report?["visible"] as? Bool == true && report?["title"] as? String == sharedMenu.countdown?.title,
+              "Report the countdown from a shared announcement")
+        let submenu = sharedMenu.historyItem.submenu!
+        check(sharedMenu.plan == nil && submenu.items[1].state == .off, "Planning must be opt-in")
+        submenu.performActionForItem(at: 1)
+        check(sharedMenu.plan?.opening == 30 && submenu.items[1].state == .on, "Plan with the available balance")
+        let restoredPlan = PublicResetMenu(resets: shared, defaults: defaults) { daily.budget(at: now) }
+        check(restoredPlan.plan == sharedMenu.plan, "Restore only for the same schedule")
+        submenu.performActionForItem(at: 1)
+        check(sharedMenu.plan == nil && submenu.items[1].state == .off, "Uncheck to restore regular budget")
+        submenu.performActionForItem(at: 1)
+        shared.observe(full, previous: prior)
+        check(sharedMenu.plan == nil && restoredPlan.plan == nil, "An early refill ends the plan")
+        check(sharedMenu.countdown == nil && shared.decision == "refilled", "Dismiss a shared announcement on refill")
         restarted.observe(nil, previous: nil)
         restarted.refresh()
         waitFor { reads == 2 }

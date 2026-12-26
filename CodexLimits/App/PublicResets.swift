@@ -76,7 +76,9 @@ enum PublicResetAPI {
         func upcoming(at now: Date) -> PublicReset? {
             guard let event = scheduledReset, event.status == "scheduled",
                   event.resetType == "regular", event.postURL != nil,
-                  event.announcedAt <= now, event.id != latestReset?.id,
+                  event.announcedAt <= now,
+                  // A single post can confirm one refill and schedule another.
+                  event.id != latestReset?.id || event.scheduledFor != nil,
                   event.scheduledFor.map({ $0 > now }) ?? true else { return nil }
             return event
         }
@@ -130,6 +132,9 @@ final class PublicResets {
     @Published private(set) var upcoming: PublicReset?
     @Published private(set) var history = History.idle
     private var latestID: String?
+    private(set) var decision = "waiting"
+    private(set) var checkedAt: Date?
+    private(set) var received: PublicReset?
     private var statusTask: Task<Void, Never>?
     private var historyTask: Task<Void, Never>?
     private var expirationTask: Task<Void, Never>?
@@ -178,11 +183,11 @@ final class PublicResets {
         }
         lastRefill = snapshot.fetchedAt
         defaults.set(snapshot.fetchedAt.timeIntervalSince1970, forKey: Self.refillKey)
-        if let upcoming, upcoming.announcedAt <= snapshot.fetchedAt { setUpcoming(nil) }
+        if let upcoming, upcoming.announcedAt <= snapshot.fetchedAt { setUpcoming(nil, reason: "refilled") }
     }
 
     func refresh() {
-        if let deadline = upcoming?.scheduledFor, deadline <= Date() { setUpcoming(nil) }
+        if let deadline = upcoming?.scheduledFor, deadline <= Date() { setUpcoming(nil, reason: "expired") }
         guard statusTask == nil, Date() >= retryStatusAt else { return }
         statusTask = Task {
             defer { statusTask = nil }
@@ -192,7 +197,17 @@ final class PublicResets {
                 let now = Date()
                 let status = try PublicResetAPI.status(data, now: now)
                 let event = status.upcoming(at: now)
-                setUpcoming(event.flatMap { $0.announcedAt > (lastRefill ?? .distantPast) ? $0 : nil })
+                checkedAt = now
+                received = status.scheduledReset
+                if let event {
+                    if event.announcedAt <= (lastRefill ?? .distantPast) {
+                        setUpcoming(nil, reason: "refilled")
+                    } else {
+                        setUpcoming(event, reason: "scheduled")
+                    }
+                } else {
+                    setUpcoming(nil, reason: received == nil ? "noSchedule" : "invalidOrExpired")
+                }
                 if latestID != status.latestReset?.id {
                     latestID = status.latestReset?.id
                     if history != .idle {
@@ -208,12 +223,15 @@ final class PublicResets {
                 if let retry = error as? PublicResetAPI.Retry {
                     retryStatusAt = Date().addingTimeInterval(retry.after)
                 }
-                setUpcoming(nil)
+                checkedAt = Date()
+                received = nil
+                setUpcoming(nil, reason: "refreshFailed")
             }
         }
     }
 
-    private func setUpcoming(_ event: PublicReset?) {
+    private func setUpcoming(_ event: PublicReset?, reason: String) {
+        decision = reason
         expirationTask?.cancel()
         upcoming = event
         guard let event else { return }
@@ -222,6 +240,7 @@ final class PublicResets {
         expirationTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(0, expiry.timeIntervalSinceNow)))
             guard !Task.isCancelled else { return }
+            self?.decision = "expired"
             self?.upcoming = nil
         }
     }
@@ -246,6 +265,7 @@ final class PublicResets {
     }
 
     func stop() {
+        decision = "stopped"
         statusTask?.cancel()
         historyTask?.cancel()
         expirationTask?.cancel()

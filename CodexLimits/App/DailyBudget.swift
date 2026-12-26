@@ -43,6 +43,23 @@ struct DailyUsage: Codable, Identifiable {
     }
 }
 
+// Freeze the opening pool and time axis for one announcement, including across midnight.
+struct GlobalBudgetPlan: Codable, Equatable {
+    let id: String
+    let start: Date
+    let deadline: Date
+    let opening: Double
+
+    init?(id: String, deadline: Date, budget: DailyBudget) {
+        guard let week = budget.weekly, budget.now < deadline, deadline < week.reset,
+              week.available > 0, let first = budget.points.first else { return nil }
+        self.id = id
+        self.start = first.date
+        self.deadline = deadline
+        self.opening = min(100, week.available + budget.spent)
+    }
+}
+
 final class DailyHistory {
     static let historyDays = 30
     private static let totalsKey = "daily_totals_v1"
@@ -222,9 +239,23 @@ final class DailyHistory {
         }
     }
 
-    func budget(at now: Date, calendar: Calendar = .current, lastRefill: Date? = nil) -> DailyBudget? {
-        guard settings.enabled else { return nil }
-        return makeBudget(at: now, calendar: calendar, lastRefill: lastRefill)
+    func budget(at now: Date, calendar: Calendar = .current, lastRefill: Date? = nil,
+                plan: GlobalBudgetPlan? = nil) -> DailyBudget? {
+        guard settings.enabled, let daily = makeBudget(at: now, calendar: calendar, lastRefill: lastRefill) else { return nil }
+        guard let plan, let week = daily.weekly, plan.start <= now, now < plan.deadline,
+              plan.deadline < week.reset, plan.opening > 0, week.available <= plan.opening,
+              (samples.last?.refill ?? .distantPast) <= plan.start else { return daily }
+        let interval = DateInterval(start: plan.start, end: plan.deadline)
+        var points = [DailyBudget.Point(date: plan.start, spent: 0)]
+        for sample in samples where sample.date >= plan.start {
+            let spent = max(0, plan.opening - (100 - sample.used))
+            if sample.date > plan.start || spent > 0 {
+                points.append(.init(date: sample.date, spent: spent))
+            }
+        }
+        return DailyBudget(interval: interval, points: points, usage: daily.usage, reset: daily.reset,
+                           now: now, preferred: daily.preferred, cycleDay: daily.cycleDay,
+                           noon: plan.start.addingTimeInterval(interval.duration / 2), weekly: week, globalPlan: plan)
     }
 
     private func makeBudget(at now: Date, calendar: Calendar, lastRefill: Date?) -> DailyBudget? {
@@ -292,11 +323,12 @@ struct DailyBudget {
     let cycleDay: Int?
     let noon: Date
     let weekly: WeeklyOutlook?
+    var globalPlan: GlobalBudgetPlan? = nil
 
     var partial: Bool { reset == nil && points[0].date > interval.start }
     var spent: Double { points.last!.spent }
     // Keep today's original share even after an overrun lowers tomorrow's share.
-    var allowance: Double { weekly?.dailyPlan ?? preferred }
+    var allowance: Double { globalPlan?.opening ?? weekly?.dailyPlan ?? preferred }
     var remaining: Double { max(0, allowance - spent) }
     var overrun: Double { max(0, spent - allowance) }
 
@@ -307,7 +339,7 @@ struct DailyBudget {
     }
 
     var deadline: Date { min(interval.end, weekly?.reset ?? interval.end) }
-    var paceRemaining: Double { weekly?.today ?? remaining }
+    var paceRemaining: Double { globalPlan == nil ? (weekly?.today ?? remaining) : remaining }
     var spendingReserve: Bool { spent >= allowance && paceRemaining > 0 }
 
     var target: Double? {
@@ -341,7 +373,7 @@ struct DailyBudget {
             : 0.5 + 0.5 * date.timeIntervalSince(noon) / interval.end.timeIntervalSince(noon)
     }
 
-    var planStartX: Double { reset.map(dayFraction(at:)) ?? 0 }
+    var planStartX: Double { globalPlan == nil ? (reset.map(dayFraction(at:)) ?? 0) : 0 }
     var planEndX: Double { dayFraction(at: deadline) }
     var currentX: Double { dayFraction(at: now) }
     var planFraction: Double { (currentX - planStartX) / (planEndX - planStartX) }
@@ -376,7 +408,7 @@ struct DailyBudget {
     var signal: BudgetSignal {
         if planStatus == .exhausted { return .exhausted }
         // A single small charge just after midnight or a refill is a poor forecast.
-        if spent * 5 < allowance { return .starting }
+        if globalPlan == nil && spent * 5 < allowance { return .starting }
         if paceTooFast && spent >= allowance * 0.75 { return .slowDown }
         if planStatus == .ahead { return .belowPlan }
         if planStatus == .onTrack { return .onTrack }

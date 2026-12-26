@@ -23,6 +23,19 @@
         }
       }
     },
+    "Until global reset" : {},
+    "Pace to use it all" : {},
+    "Used in plan" : {},
+    "Global reset" : {},
+    "Used above plan" : {},
+    "Room within plan" : {},
+    "Unused at reset" : {},
+    "Weekly reset" : {},
+    "Runs out" : {},
+    "Global reset time may change. Your regular daily plan resumes automatically." : {},
+    "Plan until this reset" : {},
+    "Plan to use the remaining weekly limit by the announced time. The reset may change." : {},
+    "Within plan now: %@ of the remaining budget" : {},
     "Using less" : {
       "extractionState" : "manual",
       "localizations" : {

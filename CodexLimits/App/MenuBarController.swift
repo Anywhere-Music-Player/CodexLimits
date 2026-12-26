@@ -25,7 +25,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             }
             .store(in: &cancellables)
 
-        publicResetMenu.$countdown.combineLatest(state.resetExpiry.$warning)
+        publicResetMenu.$countdown.combineLatest(state.resetExpiry.$warning, publicResetMenu.$plan)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 guard let self else { return }
@@ -131,6 +131,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let countdown = publicResetMenu.countdown
         let expiry = state.resetExpiry.warning
         let daily = state.dailyBudget
+        publicResetMenu.recordPresentation(visible: statusItem.isVisible)
         BudgetDiagnostics.record(daily, visible: statusItem.isVisible)
         let details = [expiry?.detail, countdown?.detail, daily?.accessibilityLabel].compactMap { $0 }
         let help = details + [state.usageStatus.message].compactMap { $0 }
@@ -456,7 +457,7 @@ enum MenuBarPresentation {
                     .font: font, .foregroundColor: NSColor.secondaryLabelColor
                 ]))
             }
-            let color = metricColor(window.remainingPercent)
+            let color = metricColor(.resolve(window.remainingPercent))
             let amount = NSAttributedString(
                 string: showsPercentages ? (showsProgress ? " " : "") + UsagePercentFormatter.format(window.remainingPercent) : "",
                 attributes: [.font: font, .foregroundColor: color])
@@ -470,9 +471,8 @@ enum MenuBarPresentation {
         return title
     }
 
-    private static func metricColor(_ percent: Double) -> NSColor {
+    static func metricColor(_ level: UsageLevel) -> NSColor {
         let settings = UsageColorSettingsStore.current
-        let level = UsageLevel.resolve(percent)
         return NSColor(name: nil) { appearance in
             let paletteAppearance: UsagePaletteAppearance =
                 appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
@@ -519,6 +519,9 @@ enum BudgetDiagnostics {
                 return row
             }
         ]
+        report["globalPlanDeadline"] = budget.globalPlan.map { iso.string(from: $0.deadline) }
+        report["caption"] = budget.statusCaption.string
+        report["availableNow"] = budget.availableNow
         report["pacePerHour"] = budget.pace
         report["targetPerHour"] = budget.target
         report["refillToday"] = budget.reset.map(iso.string)
