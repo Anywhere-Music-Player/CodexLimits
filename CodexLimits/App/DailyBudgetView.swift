@@ -60,8 +60,53 @@ extension DailyBudget {
             parts.append(String(format: String(localized: "Within plan now: %@ of the remaining budget"), budgetPercent(availableNow)))
         }
         if partial { parts.append(subtitle) }
-        if let target, target > 0 { parts += [targetLabel, rate(target)] }
+        if let target { parts += [targetLabel, targetBound + rate(target)] }
+        parts += [String(localized: "Current pace"), pace.map(rate) ?? "…"]
+        switch paceAction {
+        case .speedUp: parts.append(String(localized: "Speed up to use it all"))
+        case .slowDown: parts.append(String(localized: "Slow down"))
+        case .onPace, .waiting: break
+        }
         return parts.joined(separator: ", ")
+    }
+
+    var targetBound: String { partial && !spendingReserve ? "≤ " : "" }
+
+    enum PaceAction: String {
+        case waiting, onPace, speedUp, slowDown
+
+        var color: NSColor {
+            switch self {
+            case .waiting: return .secondaryLabelColor
+            case .onPace: return MenuBarPresentation.metricColor(.normal)
+            case .speedUp, .slowDown: return .systemRed
+            }
+        }
+    }
+
+    // Compare the displayed precision. Only a reset plan aims to spend the entire balance.
+    var paceAction: PaceAction {
+        guard let pace, let target else { return .waiting }
+        guard paceRemaining > 0 else { return .slowDown }
+        if paceNumber(pace) == paceNumber(target) { return .onPace }
+        if globalPlan != nil {
+            if pace < target { return .speedUp }
+            return signal == .highRisk || signal == .slowDown ? .slowDown : .onPace
+        }
+        return pace > target ? .slowDown : .onPace
+    }
+
+    var targetCaption: String { target.map { targetBound + paceNumber($0) } ?? "…" }
+
+    var paceCaption: String {
+        guard let pace else { return "…" }
+        let arrow: String
+        switch paceAction {
+        case .speedUp: arrow = "↑ "
+        case .slowDown: arrow = "↓ "
+        case .waiting, .onPace: arrow = ""
+        }
+        return arrow + paceNumber(pace)
     }
 
     // All three regions and the plan marker share the preferred budget scale.
@@ -113,22 +158,42 @@ extension DailyBudget {
         ])
     }
 
-    var statusWidth: CGFloat { max(66, ceil(statusCaption.size().width)) }
+    var statusWidth: CGFloat { max(54, ceil(statusCaption.size().width)) }
 
-    func statusImage(beside usage: NSImage?, textSize: MenuBarTextSize) -> NSImage {
+    func statusImage(beside usage: NSImage?, textSize: MenuBarTextSize, displayScale: CGFloat = 2) -> NSImage {
         let font = NSFont.monospacedDigitSystemFont(ofSize: textSize.pointSize, weight: .semibold)
-        let width = max(statusWidth, usage?.size.width ?? 0)
+        let width = statusWidth
         let color = planColor()
         let meter = MenuBarPresentation.meter(width: width, fraction: meterFraction, color: color,
                                               font: font, marker: planMarker, planWidth: planWidth,
                                               overrun: overrun > 0 ? overrun / spent : nil)
         let daily = MenuBarPresentation.statusImage(title: meter, subtitle: statusCaption, dimsTitle: false)
-        guard let usage else { return daily }
-        let offset = width + 12
-        let size = NSSize(width: offset + width, height: max(usage.size.height, daily.size.height))
-        return NSImage(size: size, flipped: false) { _ in
-            usage.draw(at: NSPoint(x: (width - usage.size.width) / 2, y: 0), from: .zero, operation: .sourceOver, fraction: 1)
-            daily.draw(at: NSPoint(x: offset, y: 0), from: .zero, operation: .sourceOver, fraction: 1)
+        let height = max(usage?.size.height ?? 0, daily.size.height)
+        let pace = paceImage(height: height)
+        return MenuBarPresentation.sections([usage, daily, pace].compactMap { $0 }, displayScale: displayScale)
+    }
+
+    private func paceImage(height: CGFloat) -> NSImage {
+        func text(_ string: String, color: NSColor, weight: NSFont.Weight) -> NSAttributedString {
+            NSAttributedString(string: string, attributes: [
+                .font: NSFont.monospacedDigitSystemFont(ofSize: 7.5, weight: weight),
+                .foregroundColor: color
+            ])
+        }
+        let top = text(String(localized: "Target"), color: .labelColor, weight: .regular)
+        let bottom = text(String(localized: "Current"), color: .labelColor, weight: .regular)
+        let goal = text(targetCaption, color: .labelColor, weight: .semibold)
+        let actual = text(paceCaption, color: paceAction.color, weight: .semibold)
+        // Keep the arrow slot stable at ordinary rates. Expand only for wider numbers.
+        let reserve = text("↑ " + paceNumber(9.99), color: .labelColor, weight: .semibold)
+        let width = ceil(max(top.size().width, bottom.size().width)) + 3
+            + ceil(max(goal.size().width, actual.size().width, reserve.size().width))
+        return NSImage(size: NSSize(width: width, height: height), flipped: false) { _ in
+            for (label, value, center) in [(top, goal, height * 0.75), (bottom, actual, height * 0.25)] {
+                let y = (center - label.size().height / 2).rounded()
+                label.draw(at: NSPoint(x: 0, y: y))
+                value.draw(at: NSPoint(x: width - ceil(value.size().width), y: y))
+            }
             return true
         }
     }
@@ -304,7 +369,7 @@ struct DailyBudgetView: View {
                 HStack {
                     Text(budget.targetLabel)
                     Spacer()
-                    Text((budget.partial && !budget.spendingReserve ? "≤ " : "") + rate(target))
+                    Text(budget.targetBound + rate(target))
                         .fontWeight(.semibold)
                 }
             }
@@ -596,8 +661,12 @@ func budgetPercent(_ amount: Double) -> String {
     (amount / 100).formatted(.percent.precision(.fractionLength(0...2)))
 }
 
+private func paceNumber(_ value: Double) -> String {
+    value.formatted(.number.precision(.fractionLength(2)))
+}
+
 private func rate(_ value: Double) -> String {
-    String(format: String(localized: "%@ pp/h"), value.formatted(.number.precision(.fractionLength(2))))
+    String(format: String(localized: "%@ pp/h"), paceNumber(value))
 }
 
 private func signedPoints(_ amount: Double) -> String {

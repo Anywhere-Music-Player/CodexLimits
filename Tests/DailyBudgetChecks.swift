@@ -181,6 +181,7 @@ enum DailyBudgetChecks {
         precondition(partial.summary == expected(2))
         precondition(partial.partial && partial.spent == 2 && partial.pace == 2)
         precondition(partial.target == 0.5 && partial.depletion == time(7.5))
+        precondition(partial.targetCaption.hasPrefix("≤ ") && partial.paceCaption.hasPrefix("↓ "))
         precondition(partial.chartPoints().first!.x == 1.0 / 24)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
             let renderer = ImageRenderer(content: DailyBudgetView(budget: partial)
@@ -315,12 +316,14 @@ enum DailyBudgetChecks {
         record(refill, 0, reset: refill + 168)
         let freshDay = read(refill)!
         precondition(freshDay.spent == 0 && freshDay.paceRemaining == 13 && freshDay.pace == nil)
+        precondition(freshDay.paceAction == .waiting && freshDay.paceCaption == "…")
         precondition(freshDay.planFraction == 0 && freshDay.planMarker == nil && !freshDay.partial)
         precondition(freshDay.usage.last?.amount == 2 && freshDay.usageLabel == "Used since reset")
         precondition(abs(freshDay.weekly!.balance - 8.56) < 0.005)
         record(65.0 / 60, 0, reset: refill + 168)
         let after = DailyHistory(defaults: defaults).budget(at: time(65.0 / 60), calendar: calendar)!
         precondition(after.pace == 0 && !after.paceTooFast && after.remaining == 13)
+        precondition(after.paceAction == .onPace && after.paceCaption != "…")
         precondition(abs(after.planFraction - 16.0 / (1440 - 49)) < 1e-9)
         record(refill + 1, 1, reset: refill + 168)
         let resumed = read(refill + 1)!
@@ -565,7 +568,7 @@ enum DailyBudgetChecks {
             precondition(day.statusCaption.string == label && label == day.advice)
             precondition(abs(day.planMarker! - (1 - hour / 24)) < 1e-9)
             precondition(day.meterFraction == max(0, 13 - Double(spent)) / 13)
-            precondition(day.statusWidth == 66 && !day.adjusted && day.planWidth == 1)
+            precondition(day.statusWidth == 54 && !day.adjusted && day.planWidth == 1)
             for dark in [true, false] {
                 let mode = dark ? "dark" : "light"
                 let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)!
@@ -577,7 +580,8 @@ enum DailyBudgetChecks {
                                     limitWindowSeconds: 604800)
                     ], showsPercentages: true, showsProgress: true, textSize: .small, subtitle: caption,
                        dimsTitle: false, daily: day)
-                    precondition(pair.size.width == 144)
+                    let standalone = day.statusImage(beside: nil, textSize: .small)
+                    precondition(standalone.size.width <= 126 && pair.size.width > standalone.size.width)
                     if ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] != nil {
                         let renderer = ImageRenderer(content: Image(nsImage: pair).padding(6)
                             .background(Color(white: dark ? 0.13 : 0.96)).environment(\.colorScheme, dark ? .dark : .light))
@@ -761,6 +765,12 @@ enum DailyBudgetChecks {
         record(13.25, 1, reset: refill + 168)
         record(14.25, 2, reset: refill + 168)
         let ahead = read(14.25)!
+        precondition(ahead.paceAction == .onPace && ahead.pace == 1)
+        let global = GlobalBudgetPlan(id: "42", deadline: time(26), budget: ahead)!
+        let planned = history.budget(at: time(14.25), calendar: calendar, plan: global)!
+        precondition(planned.paceAction == .speedUp && planned.paceCaption.hasPrefix("↑ "))
+        precondition(planned.paceAction.color == .systemRed && planned.accessibilityLabel.contains("Speed up"))
+        precondition(planned.pace == ahead.pace && planned.target! > ahead.target!)
         precondition(ahead.availableNow == 6.1 && ahead.statusCaption.string == "12% · +" + budgetPercent(6.1))
         precondition(early.availableNow == nil && observed.availableNow == nil && over.availableNow == nil)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
@@ -770,7 +780,7 @@ enum DailyBudgetChecks {
                         UsageWindow(kind: .secondary, usedPercent: 2, resetAt: nil, limitWindowSeconds: 604800)
                     ], showsPercentages: true, showsProgress: true, textSize: .small,
                        subtitle: NSAttributedString(string: "Updated: 14:15", attributes: MenuBarPresentation.captionAttributes()),
-                       dimsTitle: false, daily: ahead)
+                       dimsTitle: false, daily: planned)
                     let image = MenuBarPresentation.notice(title: "Reset in ~12h", subtitle: "27/12 02:00",
                                                            color: .systemRed, beside: pair, textSize: .small)
                     let renderer = ImageRenderer(content: Image(nsImage: image).padding(6)
@@ -781,8 +791,6 @@ enum DailyBudgetChecks {
                 }
             }
         }
-        let global = GlobalBudgetPlan(id: "42", deadline: time(26), budget: ahead)!
-        let planned = history.budget(at: time(14.25), calendar: calendar, plan: global)!
         precondition(planned.globalPlan != nil && planned.deadline == time(26))
         precondition(planned.remaining == 98 && planned.allowance == 100 && !planned.adjusted)
         precondition(planned.usage.last?.plan == 14 && planned.preferred == 14)
@@ -803,6 +811,7 @@ enum DailyBudgetChecks {
         record(15.25, 80, reset: refill + 168)
         let tooFast = history.budget(at: time(15.25), calendar: calendar, plan: global)!
         precondition(tooFast.signal == .slowDown && tooFast.availableNow == nil)
+        precondition(tooFast.paceAction == .slowDown && tooFast.paceCaption.hasPrefix("↓ "))
         precondition(tooFast.planDelta < 0 && tooFast.depletion! < tooFast.deadline)
         record(23.99, 85, reset: refill + 168)
         record(24, 85, reset: refill + 168)
@@ -812,6 +821,40 @@ enum DailyBudgetChecks {
         precondition(afterMidnight.usage.last?.amount == 5 && read(25)!.spent == 5)
         record(26, 90, reset: refill + 168)
         precondition(history.budget(at: time(26), calendar: calendar, plan: global)?.globalPlan == nil)
+
+        // Measure a full status item with a countdown, reserve and pace arrow.
+        history.clear()
+        let sampleHour = 14.8875
+        record(0.502, 0, reset: 168.502)
+        record(sampleHour - 5 / 5.07, 5, reset: 168.502)
+        record(sampleHour, 10, reset: 168.502)
+        let active = GlobalBudgetPlan(id: "compact", deadline: time(26), budget: read(sampleHour)!)!
+        let sample = history.budget(at: time(sampleHour), calendar: calendar, plan: active)!
+        let bar = MenuBarPresentation.usageImage(
+            windows: [UsageWindow(kind: .secondary, usedPercent: 10, resetAt: nil, limitWindowSeconds: 604800)],
+            showsPercentages: true, showsProgress: true, textSize: .small,
+            subtitle: NSAttributedString(string: "Updated: 14:52", attributes: MenuBarPresentation.captionAttributes()),
+            dimsTitle: false, daily: sample)
+        let fullBar = MenuBarPresentation.notice(title: "Reset in ~11h", subtitle: "28/12, 02:00",
+                                                 color: .systemRed, beside: bar, textSize: .small)
+        let length = MenuBarPresentation.itemLength(for: fullBar)
+        precondition(sample.paceAction == .speedUp && sample.availableNow == 46.4)
+        precondition(length <= 261 && fullBar.size.height == bar.size.height,
+                     "Keep the full status item compact at small text size: \(length)")
+        print("Status item with countdown and pace: \(length) × \(fullBar.size.height) pt")
+        if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
+            for dark in [false, true] {
+                NSAppearance(named: dark ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance {
+                    let renderer = ImageRenderer(content: Image(nsImage: fullBar)
+                        .frame(width: length, height: 24)
+                        .background(Color(white: dark ? 0.13 : 0.76))
+                        .environment(\.colorScheme, dark ? .dark : .light))
+                    renderer.scale = 2
+                    try! NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])!
+                        .write(to: URL(fileURLWithPath: output).appendingPathComponent("full-\(dark).png"))
+                }
+            }
+        }
         print("Passed weekly outlook and daily budget checks")
     }
 }

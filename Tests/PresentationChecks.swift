@@ -253,6 +253,17 @@ struct PresentationChecks {
             .foregroundColor: NSColor.secondaryLabelColor
         ])
         for dark in [false, true] {
+            let blank = NSImage(size: NSSize(width: 12, height: 21), flipped: false) { _ in true }
+            for scale in [1, 2] {
+                let sections = MenuBarPresentation.sections([blank, blank, blank], displayScale: CGFloat(scale))
+                check(Int(sections.size.width) * scale == 48 * scale + 8, "Add four pixels per gap")
+                let bitmap = rasterize(sections, scale: scale, appearance: NSAppearance(named: dark ? .darkAqua : .aqua)!)
+                let columns = (0..<bitmap.pixelsWide).filter {
+                    bitmap.colorAt(x: $0, y: 10 * scale)!.alphaComponent > 0
+                }
+                check(columns == [15 * scale + 2, 33 * scale + 6], "Add two pixels on either side of each hairline")
+                check(alphaSum(bitmap, rows: 0..<(2 * scale)) == 0, "Keep dividers inset")
+            }
             for textSize in MenuBarTextSize.allCases {
                 for (mode, percentages, progress) in [("text", true, false), ("meters", false, true), ("both", true, true)] {
                     let text = MenuBarPresentation.title(windows: [short, weekly], showsPercentages: percentages,

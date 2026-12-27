@@ -53,10 +53,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             state.$showsProgressInMenuBar, state.$showsPercentagesInMenuBar, state.$menuBarTextSize
         )
         let colors = NotificationCenter.default.publisher(for: .usageColorSettingsDidChange)
+        let backingChanges = NotificationCenter.default.publisher(for: NSWindow.didChangeBackingPropertiesNotification)
+            .filter { [weak self] in $0.object as? NSWindow === self?.statusItem.button?.window }
         usage.combineLatest(notices, appearance)
             .dropFirst()
             .map { _ in () }
             .merge(with: colors.map { _ in () })
+            .merge(with: backingChanges.map { _ in () })
             .debounce(for: .milliseconds(16), scheduler: DispatchQueue.main)
             .sink { [weak self] in
                 guard let self else { return }
@@ -116,6 +119,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         ]
     }
 
+    private var displayScale: CGFloat {
+        statusItem.button?.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+    }
+
     private func updateTitle() {
         guard let button = statusItem.button else { return }
         let countdown = publicResetMenu.countdown
@@ -158,12 +165,12 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let usage = MenuBarPresentation.usageImage(
             windows: windows, showsPercentages: state.showsPercentagesInMenuBar,
             showsProgress: progress, textSize: state.menuBarTextSize, subtitle: updatedTitle,
-            dimsTitle: state.usageStatus.needsAttention, daily: daily
+            dimsTitle: state.usageStatus.needsAttention, daily: daily, displayScale: displayScale
         )
         let image = MenuBarPresentation.withResetNotices(beside: usage, upcoming: countdown,
-            expiring: expiry, textSize: state.menuBarTextSize) ?? usage
+            expiring: expiry, textSize: state.menuBarTextSize, displayScale: displayScale) ?? usage
         button.image = image
-        statusItem.length = image.size.width + 12
+        statusItem.length = MenuBarPresentation.itemLength(for: image)
         let percentages = MenuBarPresentation.title(
             windows: windows, showsPercentages: true, showsProgress: false,
             textSize: state.menuBarTextSize
@@ -173,14 +180,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     private func showIcon(in button: NSButton, budget: DailyBudget?) {
-        let daily = budget?.statusImage(beside: nil, textSize: state.menuBarTextSize)
+        let daily = budget?.statusImage(beside: nil, textSize: state.menuBarTextSize, displayScale: displayScale)
         if let image = MenuBarPresentation.withResetNotices(beside: daily, upcoming: publicResetMenu.countdown,
-            expiring: state.resetExpiry.warning, textSize: state.menuBarTextSize) {
+            expiring: state.resetExpiry.warning, textSize: state.menuBarTextSize, displayScale: displayScale) {
             button.contentTintColor = nil
             button.imagePosition = .imageOnly
             button.imageScaling = .scaleNone
             button.image = image
-            statusItem.length = image.size.width + 12
+            statusItem.length = MenuBarPresentation.itemLength(for: image)
             button.setAccessibilityLabel(button.toolTip)
             return
         }
@@ -219,10 +226,43 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
 // Shared with the settings preview so its spacing matches the status item.
 enum MenuBarPresentation {
+    // Add two physical pixels on each side of the divider.
+    static func sectionGap(for displayScale: CGFloat) -> CGFloat {
+        6 + 4 / max(1, displayScale)
+    }
+    static let edgeInset: CGFloat = 2
+
+    static func itemLength(for image: NSImage) -> CGFloat {
+        image.size.width + 2 * edgeInset
+    }
+
+    static func sections(_ images: [NSImage], displayScale: CGFloat) -> NSImage {
+        let sectionGap = sectionGap(for: displayScale)
+        guard let height = images.map(\.size.height).max() else { return NSImage(size: .zero) }
+        let width = images.reduce(0) { $0 + $1.size.width } + CGFloat(images.count - 1) * sectionGap
+        return NSImage(size: NSSize(width: width, height: height), flipped: false) { _ in
+            // Use one backing pixel inside each existing gap, even on Retina displays.
+            let scale = max(1, abs(NSGraphicsContext.current?.cgContext.ctm.a ?? 1))
+            var x: CGFloat = 0
+            for (index, image) in images.enumerated() {
+                if index > 0 {
+                    let divider = floor((x + sectionGap / 2) * scale) / scale
+                    NSColor.labelColor.withAlphaComponent(0.24).setFill()
+                    NSRect(x: divider, y: 3, width: 1 / scale, height: height - 6).fill()
+                    x += sectionGap
+                }
+                image.draw(at: NSPoint(x: x, y: floor((height - image.size.height) / 2)),
+                           from: .zero, operation: .sourceOver, fraction: 1)
+                x += image.size.width
+            }
+            return true
+        }
+    }
+
     // Render all notices into the same status item as the two usage windows.
     static func withResetNotices(beside usage: NSImage?, upcoming: PublicResetCountdown?,
-                                 expiring: ResetExpiry?, textSize: MenuBarTextSize) -> NSImage? {
-        let right = upcoming?.image(beside: usage, textSize: textSize) ?? usage
+                                 expiring: ResetExpiry?, textSize: MenuBarTextSize, displayScale: CGFloat = 2) -> NSImage? {
+        let right = upcoming?.image(beside: usage, textSize: textSize, displayScale: displayScale) ?? usage
         guard let expiring else { return right }
         let amber = NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
@@ -230,11 +270,11 @@ enum MenuBarPresentation {
                 : NSColor(srgbRed: 0.70, green: 0.30, blue: 0, alpha: 1)
         }
         return notice(title: expiring.title, subtitle: expiring.subtitle, color: amber,
-                      beside: right, textSize: textSize)
+                      beside: right, textSize: textSize, displayScale: displayScale)
     }
 
     static func notice(title: String, subtitle: String, color: NSColor,
-                       beside usage: NSImage?, textSize: MenuBarTextSize) -> NSImage {
+                       beside usage: NSImage?, textSize: MenuBarTextSize, displayScale: CGFloat = 2) -> NSImage {
         let headline = NSAttributedString(string: title, attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: CGFloat(textSize.pointSize), weight: .semibold),
             .foregroundColor: color
@@ -247,16 +287,7 @@ enum MenuBarPresentation {
         let reset = MenuBarPresentation.statusImage(title: headline, subtitle: date, dimsTitle: false,
                                                      titleOffset: 10)
         guard let usage else { return reset }
-        let gap: CGFloat = 10
-        let size = NSSize(width: reset.size.width + gap + usage.size.width,
-                          height: max(reset.size.height, usage.size.height))
-        return NSImage(size: size, flipped: false) { _ in
-            reset.draw(at: NSPoint(x: 0, y: floor((size.height - reset.size.height) / 2)),
-                       from: .zero, operation: .sourceOver, fraction: 1)
-            usage.draw(at: NSPoint(x: reset.size.width + gap, y: floor((size.height - usage.size.height) / 2)),
-                       from: .zero, operation: .sourceOver, fraction: 1)
-            return true
-        }
+        return sections([reset, usage], displayScale: displayScale)
     }
 
     static func statusImage(
@@ -360,12 +391,12 @@ enum MenuBarPresentation {
 
     static func usageImage(windows: [UsageWindow], showsPercentages: Bool, showsProgress: Bool,
                            textSize: MenuBarTextSize, subtitle: NSAttributedString, dimsTitle: Bool,
-                           daily: DailyBudget?) -> NSImage {
+                           daily: DailyBudget?, displayScale: CGFloat = 2) -> NSImage {
         let headline = title(windows: windows, showsPercentages: showsPercentages,
                              showsProgress: showsProgress, textSize: textSize,
                              minimumWidth: daily?.statusWidth ?? 0)
         let base = statusImage(title: headline, subtitle: subtitle, dimsTitle: dimsTitle)
-        return daily?.statusImage(beside: base, textSize: textSize) ?? base
+        return daily?.statusImage(beside: base, textSize: textSize, displayScale: displayScale) ?? base
     }
 
     static func meter(width: CGFloat, fraction: CGFloat, color: NSColor, font: NSFont,
@@ -511,6 +542,9 @@ enum BudgetDiagnostics {
         report["availableNow"] = budget.availableNow
         report["pacePerHour"] = budget.pace
         report["targetPerHour"] = budget.target
+        report["paceAction"] = budget.paceAction.rawValue
+        report["paceCaption"] = budget.paceCaption
+        report["targetCaption"] = budget.targetCaption
         report["refillToday"] = budget.reset.map(iso.string)
         report["nextReset"] = budget.weekly.map { iso.string(from: $0.reset) }
         report["weeklyRemaining"] = budget.weekly?.available

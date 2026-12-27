@@ -75,11 +75,12 @@ enum ResetExpiryChecks {
         let personal = MenuBarPresentation.withResetNotices(beside: nil, upcoming: nil,
                                                            expiring: model.warning, textSize: .large)!
         let global = upcoming.image(beside: nil, textSize: .large)
-        check(both.size.width == personal.size.width + 10 + global.size.width, "Keep both notices in icon mode")
+        let gap = MenuBarPresentation.sectionGap(for: 2)
+        check(both.size.width == personal.size.width + gap + global.size.width, "Keep both notices in icon mode")
         let usage = NSImage(size: NSSize(width: 100, height: 26))
         let complete = MenuBarPresentation.withResetNotices(beside: usage, upcoming: upcoming,
                                                            expiring: model.warning, textSize: .large)!
-        check(complete.size.width == both.size.width + 10 + usage.size.width &&
+        check(complete.size.width == both.size.width + gap + usage.size.width &&
               complete.size.height == max(both.size.height, usage.size.height), "Retain the full usage block")
         check(MenuBarPresentation.withResetNotices(beside: usage, upcoming: nil, expiring: nil,
                                                    textSize: .large) === usage, "No layout change without a warning")

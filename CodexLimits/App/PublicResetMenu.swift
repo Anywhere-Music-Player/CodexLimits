@@ -257,8 +257,8 @@ struct PublicResetCountdown {
         detail = "\(String(localized: "Scheduled reset")) · \(schedule) · \(timeLeft)"
     }
 
-    func image(beside usage: NSImage?, textSize: MenuBarTextSize) -> NSImage {
+    func image(beside usage: NSImage?, textSize: MenuBarTextSize, displayScale: CGFloat = 2) -> NSImage {
         MenuBarPresentation.notice(title: title, subtitle: subtitle, color: .systemRed,
-                                   beside: usage, textSize: textSize)
+                                   beside: usage, textSize: textSize, displayScale: displayScale)
     }
 }

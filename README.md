@@ -66,7 +66,11 @@ Expand **Budget details** to see daily allocations, your weekly reserve and **Wh
 
 The dashed line follows an even pace. The solid line tracks what remains. A down arrow means **Using less**, an up arrow means **Using more**. Orange warns of a fast pace. Red calls for slowing down or flags an exhausted budget. The meter's plan marker disappears when the budget is green.
 
-**Current pace** uses up to the last hour of observations and needs at least ten minutes of readings. If tracking starts late, **Since** shows when it began. The symbols ≤ and ≥ mark bounds when readings are incomplete.
+The menu bar shows **Target** and **Current** beside the remaining percentage. Both rates use percentage points per hour (pp/h). **Target** divides the remaining budget by the hours left. **Current** uses up to the last hour of observations and shows **…** until there are ten minutes of readings.
+
+The arrows beside **Current** suggest what to do. In a daily plan, a red **↓** means slow down to last until the deadline. With **Plan until this reset** active, a red **↑** means speed up if you want to use the entire balance before the announced reset. A red **↓** warns when spending too fast puts the reset plan at risk. Green means no adjustment is suggested. The meter tracks the balance separately.
+
+If tracking starts late, **Since** shows when it began. The symbols ≤ and ≥ mark bounds when readings are incomplete.
 
 ## 📅 What happened on a reset day?
 

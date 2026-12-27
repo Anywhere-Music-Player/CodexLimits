@@ -110,6 +110,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 }
 
 struct SettingsView: View {
+    @Environment(\.displayScale) private var displayScale
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var state: AppState
     @ObservedObject private var launchAtLogin = LaunchAtLogin.shared
@@ -188,34 +189,33 @@ struct SettingsView: View {
     private var menuBarPreview: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Preview").font(.headline)
-            HStack(spacing: 10) {
+            HStack {
                 Spacer()
                 if state.isMenuBarItemVisible {
-                    let hasUsage = (state.snapshot?.primaryWindow != nil || state.snapshot?.secondaryWindow != nil)
-                        && (state.showsPercentagesInMenuBar || state.showsProgressInMenuBar)
                     ResetNoticesPreview(menu: state.publicResetMenu, expiry: state.resetExpiry,
-                                        textSize: state.menuBarTextSize, hasUsage: hasUsage)
-                    if hasUsage, let snapshot = state.snapshot {
-                        let updated = String(localized: "usage.updated").trimmingCharacters(in: .whitespacesAndNewlines)
-                        let time = snapshot.fetchedAt.formatted(date: .omitted, time: .shortened)
-                        let caption = NSAttributedString(string: "\(updated) \(time)",
-                                                         attributes: MenuBarPresentation.captionAttributes())
-                        Image(nsImage: MenuBarPresentation.usageImage(
-                            windows: [snapshot.primaryWindow, snapshot.secondaryWindow].compactMap { $0 },
-                            showsPercentages: state.showsPercentagesInMenuBar,
-                            showsProgress: state.showsProgressInMenuBar,
-                            textSize: state.menuBarTextSize, subtitle: caption, dimsTitle: false,
-                            daily: state.dailyBudget
-                        ))
-                    } else if let daily = state.dailyBudget {
-                        Image(nsImage: daily.statusImage(beside: nil, textSize: state.menuBarTextSize))
-                    }
+                                        textSize: state.menuBarTextSize, usage: usagePreview)
                 }
                 Spacer()
             }
             .frame(height: 40)
             .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
         }
+    }
+
+    private var usagePreview: NSImage? {
+        guard let snapshot = state.snapshot, snapshot.primaryWindow != nil || snapshot.secondaryWindow != nil,
+              state.showsPercentagesInMenuBar || state.showsProgressInMenuBar else {
+            return state.dailyBudget?.statusImage(beside: nil, textSize: state.menuBarTextSize, displayScale: displayScale)
+        }
+        let updated = String(localized: "usage.updated").trimmingCharacters(in: .whitespacesAndNewlines)
+        let time = snapshot.fetchedAt.formatted(date: .omitted, time: .shortened)
+        let caption = NSAttributedString(string: "\(updated) \(time)", attributes: MenuBarPresentation.captionAttributes())
+        return MenuBarPresentation.usageImage(
+            windows: [snapshot.primaryWindow, snapshot.secondaryWindow].compactMap { $0 },
+            showsPercentages: state.showsPercentagesInMenuBar, showsProgress: state.showsProgressInMenuBar,
+            textSize: state.menuBarTextSize, subtitle: caption, dimsTitle: false, daily: state.dailyBudget,
+            displayScale: displayScale
+        )
     }
 
     private var dashboardHeader: some View {
@@ -956,18 +956,20 @@ private struct ExpiringResetToggle: View {
 }
 
 private struct ResetNoticesPreview: View {
+    @Environment(\.displayScale) private var displayScale
     @ObservedObject var menu: PublicResetMenu
     @ObservedObject var expiry: ResetExpiryReminder
     let textSize: MenuBarTextSize
-    let hasUsage: Bool
+    let usage: NSImage?
 
     var body: some View {
-        if let image = MenuBarPresentation.withResetNotices(beside: nil, upcoming: menu.countdown,
-                                                           expiring: expiry.warning, textSize: textSize) {
+        if let image = MenuBarPresentation.withResetNotices(beside: usage, upcoming: menu.countdown,
+                                                           expiring: expiry.warning, textSize: textSize,
+                                                           displayScale: displayScale) {
             Image(nsImage: image)
                 .accessibilityLabel([expiry.warning?.detail, menu.countdown?.detail]
                     .compactMap { $0 }.joined(separator: ", "))
-        } else if !hasUsage {
+        } else {
             Image("MenuBarIcon").renderingMode(.template)
         }
     }
