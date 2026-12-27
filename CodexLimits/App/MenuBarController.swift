@@ -100,7 +100,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        // Recalculate on every opening, including credits that expired between refreshes.
+        // The required pace changes as time passes between usage readings.
+        updateTitle()
         populateMenu(menu)
     }
 
@@ -396,6 +397,11 @@ enum MenuBarPresentation {
                              showsProgress: showsProgress, textSize: textSize,
                              minimumWidth: daily?.statusWidth ?? 0)
         let base = statusImage(title: headline, subtitle: subtitle, dimsTitle: dimsTitle)
+        // A reset plan spends the weekly pool. Reuse its visible balance when identical.
+        if let daily, daily.globalPlan != nil, showsPercentages,
+           windows.contains(where: { $0.kind == .secondary && abs($0.remainingPercent - daily.remaining) < 0.001 }) {
+            return sections([base, daily.paceImage(height: base.size.height)], displayScale: displayScale)
+        }
         return daily?.statusImage(beside: base, textSize: textSize, displayScale: displayScale) ?? base
     }
 
@@ -545,6 +551,10 @@ enum BudgetDiagnostics {
         report["paceAction"] = budget.paceAction.rawValue
         report["paceCaption"] = budget.paceCaption
         report["targetCaption"] = budget.targetCaption
+        report["originalPacePerHour"] = budget.originalPace
+        report["savingsSummary"] = budget.savingsSummary
+        report["forecastLabel"] = budget.forecastRow?.label
+        report["forecastValue"] = budget.forecastRow?.value
         report["refillToday"] = budget.reset.map(iso.string)
         report["nextReset"] = budget.weekly.map { iso.string(from: $0.reset) }
         report["weeklyRemaining"] = budget.weekly?.available

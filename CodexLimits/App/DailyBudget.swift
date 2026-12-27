@@ -421,6 +421,28 @@ struct DailyBudget {
         return depletion < deadline
     }
 
+    var originalPace: Double? {
+        guard globalPlan != nil, interval.duration > 0 else { return nil }
+        return allowance * 3600 / interval.duration
+    }
+
+    enum ResetForecast: Equatable {
+        case measuring, exhausted, onTarget
+        case runsOut(Date)
+        case unused(Double)
+    }
+
+    // Compare the recent rate with the remaining pool and time, independently
+    // of how much was saved earlier. Match the precision of the two visible rates.
+    var resetForecast: ResetForecast? {
+        guard globalPlan != nil else { return nil }
+        guard remaining > 0 else { return .exhausted }
+        guard let pace, let target else { return .measuring }
+        if paceNumber(pace) == paceNumber(target) { return .onTarget }
+        if pace > target, let depletion { return .runsOut(depletion) }
+        return .unused(remaining - pace * deadline.timeIntervalSince(now) / 3600)
+    }
+
     // Use the same noon anchor as the dashed plan on 23- and 25-hour days.
     private func dayFraction(at date: Date) -> Double {
         date < noon
@@ -448,22 +470,32 @@ struct DailyBudget {
     }
 
     enum BudgetSignal: String {
-        case belowPlan, onTrack, starting, abovePlan, highRisk, slowDown, exhausted
+        case belowPlan, onTrack, starting, abovePlan, highRisk, slowDown, exhausted, speedUp, measuring
 
         var color: String {
             switch self {
             case .belowPlan, .onTrack, .starting: return "green"
             case .abovePlan: return "yellow"
             case .highRisk: return "orange"
-            case .slowDown, .exhausted: return "red"
+            case .slowDown, .speedUp, .exhausted: return "red"
+            case .measuring: return "neutral"
             }
         }
     }
 
     var signal: BudgetSignal {
+        if let resetForecast {
+            switch resetForecast {
+            case .measuring: return .measuring
+            case .exhausted: return .exhausted
+            case .onTarget: return .onTrack
+            case .runsOut: return .slowDown
+            case .unused: return .speedUp
+            }
+        }
         if planStatus == .exhausted { return .exhausted }
         // A single small charge just after midnight or a refill is a poor forecast.
-        if globalPlan == nil && spent * 5 < allowance { return .starting }
+        if spent * 5 < allowance { return .starting }
         if paceTooFast && spent >= allowance * 0.75 { return .slowDown }
         if planStatus == .ahead { return .belowPlan }
         if planStatus == .onTrack { return .onTrack }
@@ -477,6 +509,10 @@ struct DailyBudget {
             CGPoint(x: dayFraction(at: $0.date), y: 1 - $0.spent / scale)
         }
     }
+}
+
+func paceNumber(_ value: Double) -> String {
+    value.formatted(.number.precision(.fractionLength(2)))
 }
 
 struct WeeklyOutlook {

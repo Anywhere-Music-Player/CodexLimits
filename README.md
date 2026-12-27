@@ -37,11 +37,11 @@ Both examples show **4% used today** with two full days after today. The preferr
 | Weekly balance now | 54% | 24% |
 | Today's plan | 13% | 9.33% |
 | Available today | **9%** | **5.33%** |
-| Within plan right now | +6.2% | +3.3% |
+| Saved so far | 6.2 pp | 3.3 pp |
 
 On the right, 28% divided across three days gives about 9.33% per day. After spending 4%, you have 5.33% left today. The crossed-out 13% stays saved as your preference. Hatching shows the unavailable part of the meter. A partial final day counts only until the scheduled weekly reset.
 
-**9% · +6.2%** means you can use 6.2 of the remaining 9 percentage points now and stay within the dashed plan. The plus figure is part of the balance. It rounds down to tenths and disappears for incomplete readings, warnings and reserve use.
+The menu bar shows the balance without adding the savings to it. The left example has 9 percentage points left, including 6.2 saved by spending less than the original plan. When a global reset plan uses the same balance as the weekly indicator, the menu bar shows that balance only once.
 
 Expand **Budget details** to see daily allocations, your weekly reserve and **What if I use more today?** Move the slider to preview how much you would borrow from later days. The preview leaves your settings and usage history untouched. The menu remembers whether you left the section open.
 
@@ -64,7 +64,7 @@ Expand **Budget details** to see daily allocations, your weekly reserve and **Wh
 - **19:30 · Slow down.** You have spent 11% of 13%. The remaining 2 points must last 4½ hours, so aim for about 0.44 percentage points per hour (pp/h).
 - **21:00 · Using reserve.** You have spent 15% of 13%. The chart extends below zero. With 53% left and four more days at 13%, you can use **1% spare** before reducing a future day's plan.
 
-The dashed line follows an even pace. The solid line tracks what remains. A down arrow means **Using less**, an up arrow means **Using more**. Orange warns of a fast pace. Red calls for slowing down or flags an exhausted budget. The meter's plan marker disappears when the budget is green.
+The daily chart's dashed line follows an even pace. The solid line tracks what remains. **Spent less** and **Spent more** compare total spending so far with the daily plan. Orange warns of a fast pace. Red calls for slowing down or flags an exhausted budget. The meter's plan marker disappears when the budget is green.
 
 The menu bar shows **Target** and **Current** beside the remaining percentage. Both rates use percentage points per hour (pp/h). **Target** divides the remaining budget by the hours left. **Current** uses up to the last hour of observations and shows **…** until there are ten minutes of readings.
 
@@ -124,7 +124,11 @@ The choice lasts only while CodexLimits is running. A new announcement or restar
 </p>
 <p align="center"><sub>Full-size HEIC · Global resets (<a href="Docs/Images/GlobalResets-Light.heic">Light</a> · <a href="Docs/Images/GlobalResets-Dark.heic">Dark</a>) · Active plan (<a href="Docs/Images/GlobalPlan-Light.heic">Light</a> · <a href="Docs/Images/GlobalPlan-Dark.heic">Dark</a>)</sub></p>
 
-Here the plan runs from a refill at 01:00 until 02:00 the next morning. At 15:00, **86%** remains and **42 points** are within plan. To use all 86 points over the next 11 hours, the required pace is **7.82 pp/h**. At the current 2 pp/h, about **64%** would remain unused.
+The gray dashed **Original** line distributes the opening balance evenly until the announced reset. The green dashed **Target** line starts at the current balance and reaches zero at that same time. **Budget details** shows the original pace.
+
+Here the plan runs from a refill at 01:00 until 02:00 the next morning. At 15:00, the original plan would have 44% left. The actual **86%** balance includes **42 percentage points saved**. To use all 86 points over the next 11 hours, the target is **7.82 pp/h**. At 2 pp/h, about **64%** would remain unused.
+
+The arrow and forecast both compare the current and target rates. **Speed up** shows how much would remain unused. **Slow down** shows when the balance would run out, even if earlier savings put the balance above the gray line.
 
 The plan starts at today's first reading or refill and can cross midnight. Turn it off to resume the regular daily budget. The app returns to that budget automatically when the announcement changes or disappears, the deadline passes or a refill is detected. Your preference and history stay intact.
 
@@ -290,6 +294,6 @@ Run `/Applications/CodexLimits.app/Contents/MacOS/CodexLimits --recent-readings`
 
 Run `/Applications/CodexLimits.app/Contents/MacOS/CodexLimits --reset-diagnostics` for the last public reset decision, schedule, setting and countdown text.
 
-In regular daily mode, below 20% of the budget, the indicator stays green with a checkmark. From 20% onward, a down arrow means **Using less** than planned and a yellow up arrow means **Using more**. A pace projected to exhaust the budget triggers an orange **Too fast** warning when usage is above plan and at least 25% of the budget is spent. At 75% spent, a fast pace triggers red even if earlier spending was low. Exhaustion is red.
+In regular daily mode, below 20% of the budget, the indicator stays green with a checkmark. From 20% onward, **Spent less** and **Spent more** compare usage with the plan. A pace projected to exhaust the budget triggers an orange **Too fast** warning when usage is above plan and at least 25% of the budget is spent. At 75% spent, a fast pace triggers red even if earlier spending was low. Exhaustion is red.
 
 Released under the [MIT License](LICENSE).

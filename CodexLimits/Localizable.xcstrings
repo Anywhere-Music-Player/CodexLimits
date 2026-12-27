@@ -23,29 +23,35 @@
         }
       }
     },
-    "Until global reset" : {},
-    "Pace to use it all" : {},
+    "Left until reset" : {},
+    "Target pace" : {},
+    "Original pace" : {},
+    "Original" : {},
     "Target" : {},
     "Current" : {},
-    "Speed up to use it all" : {},
+    "Speed up" : {},
+    "Measuring" : {},
+    "Used up" : {},
+    "On target" : {},
     "Used in plan" : {},
     "Global reset" : {},
-    "Used above plan" : {},
-    "Room within plan" : {},
+    "Includes %@ pp saved vs. the original plan" : {},
+    "Spent %@ pp more than originally planned" : {},
+    "Balance matches the original plan" : {},
     "Unused at reset" : {},
     "Weekly reset" : {},
-    "Runs out" : {},
+    "Runs out at this pace" : {},
     "Global reset time may change. Your regular daily plan resumes automatically." : {},
     "Plan until this reset" : {},
     "Plan to use the remaining weekly limit by the announced time. The reset may change." : {},
     "Within plan now: %@ of the remaining budget" : {},
-    "Using less" : {
+    "Spent less" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Using less"
+            "value" : "Spent less"
           }
         }
       }
@@ -270,13 +276,13 @@
         }
       }
     },
-    "Using more" : {
+    "Spent more" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Using more"
+            "value" : "Spent more"
           }
         }
       }

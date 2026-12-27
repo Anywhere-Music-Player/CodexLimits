@@ -104,8 +104,8 @@ enum DailyBudgetChecks {
         precondition(!reopened.expanded && reopened.frame.height == disclosure.frame.height)
         reopened.button.performClick(nil)
         precondition(reopened.expanded && reopened.frame.height == expandedHeight)
-        let saved = budgetMenu.detailsItem(defaults: UserDefaults(suiteName: domain)!)
-        precondition((saved.view as! BudgetDisclosureView).expanded)
+        let savedDetails = budgetMenu.detailsItem(defaults: UserDefaults(suiteName: domain)!)
+        precondition((savedDetails.view as! BudgetDisclosureView).expanded)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
             for (name, view) in [("collapsed", disclosure), ("expanded", reopened)] {
                 view.layoutSubtreeIfNeeded()
@@ -466,7 +466,7 @@ enum DailyBudgetChecks {
             precondition(abs(current.meterFraction - current.remaining / 13) < 1e-9)
             precondition(outlook.days[1].fraction == 1 && outlook.days[2].fraction < 1)
             let label = 0.0734.formatted(.percent.precision(.fractionLength(2)))
-            precondition(current.statusCaption.string.hasPrefix(label + " · ") && current.advice == label)
+            precondition(current.statusCaption.string == label && current.advice == label)
             precondition(current.availableNow! <= current.planDelta && current.availableNow! <= current.remaining)
             precondition(current.planMarker == nil && current.adjusted)
             precondition(abs(current.allowance - 9.33766) < 0.00001)
@@ -489,7 +489,7 @@ enum DailyBudgetChecks {
         }
         record(17 + 41.0 / 60, 75, reset: almostThreeDays)
         let burst = read(17 + 41.0 / 60)!
-        precondition(burst.planStatus == .ahead && burst.guidance == "Using less" && burst.guidanceStyle.symbol == "arrow.down")
+        precondition(burst.planStatus == .ahead && burst.guidance == "Spent less" && burst.guidanceStyle.symbol == "checkmark")
         precondition(burst.usage.last?.plan == burst.allowance)
         precondition(burst.spent == 3 && abs(burst.paceRemaining - 6.34) < 0.005)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
@@ -531,12 +531,12 @@ enum DailyBudgetChecks {
         record(3, 74, reset: almostThreeDays)
         record(4, 74, reset: almostThreeDays)
         let warning = read(4)!
-        precondition(warning.guidance == "Using more" && warning.guidanceStyle.symbol == "arrow.up")
+        precondition(warning.guidance == "Spent more" && warning.guidanceStyle.symbol == "exclamationmark.circle")
         precondition(warning.signal == .abovePlan && warning.adjusted)
         precondition(abs(warning.planMarker! - (1 - 4.0 / 24) * warning.planWidth) < 1e-9)
         record(5, 76, reset: almostThreeDays)
         let risk = read(5)!
-        precondition(risk.guidance == "Too fast" && risk.guidanceStyle.symbol == "arrow.up")
+        precondition(risk.guidance == "Too fast" && risk.guidanceStyle.symbol == "arrow.down")
         precondition(risk.signal == .highRisk && risk.planMarker != nil)
         record(6, 83, reset: almostThreeDays)
         let over = read(6)!
@@ -771,7 +771,9 @@ enum DailyBudgetChecks {
         precondition(planned.paceAction == .speedUp && planned.paceCaption.hasPrefix("↑ "))
         precondition(planned.paceAction.color == .systemRed && planned.accessibilityLabel.contains("Speed up"))
         precondition(planned.pace == ahead.pace && planned.target! > ahead.target!)
-        precondition(ahead.availableNow == 6.1 && ahead.statusCaption.string == "12% · +" + budgetPercent(6.1))
+        precondition(ahead.availableNow == 6.1 && ahead.statusCaption.string == "12%")
+        precondition(planned.signal == .speedUp && planned.guidance == "Speed up")
+        precondition(planned.resetForecast == .unused(86.25) && planned.forecastRow?.label == "Unused at reset")
         precondition(early.availableNow == nil && observed.availableNow == nil && over.availableNow == nil)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
             for dark in [true, false] {
@@ -822,6 +824,64 @@ enum DailyBudgetChecks {
         record(26, 90, reset: refill + 168)
         precondition(history.budget(at: time(26), calendar: calendar, plan: global)?.globalPlan == nil)
 
+        // Saving earlier and spending too quickly now can happen at the same time.
+        history.clear()
+        record(0.5, 0, reset: 168.5)
+        let start = read(0.5)!
+        let resetPlan = GlobalBudgetPlan(id: "pace", deadline: time(26), budget: start)!
+        let measuring = history.budget(at: time(0.5), calendar: calendar, plan: resetPlan)!
+        precondition(measuring.resetForecast == .measuring && measuring.paceAction == .waiting)
+        precondition(measuring.forecastRow == nil && measuring.signal == .measuring)
+        record(6, 2, reset: 168.5)
+        record(13, 4, reset: 168.5)
+        record(15.8, 15.97, reset: 168.5)
+        record(16.8, 25, reset: 168.5)
+        let saved = history.budget(at: time(16.8), calendar: calendar, plan: resetPlan)!
+        precondition(saved.availableNow == 38.9 && saved.statusCaption.string == "75%")
+        precondition(saved.planStatus == .ahead && saved.signal == .slowDown && saved.planMarker == nil)
+        precondition(saved.paceCaption.hasPrefix("↓ ") && saved.guidance == "Slow down")
+        precondition(saved.resetForecast == .runsOut(saved.depletion!) && saved.depletion! < time(26))
+        precondition(saved.forecastRow?.label == "Runs out at this pace" && saved.savingsSummary?.contains("Includes") == true)
+        precondition(abs(saved.originalPace! - 100 / 25.5) < 1e-8 && abs(saved.target! - 75 / 9.2) < 1e-8)
+        if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
+            for dark in [true, false] {
+                NSAppearance(named: dark ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance {
+                    let panel = VStack(spacing: 6) {
+                        DailyBudgetView(budget: saved, openHistory: {})
+                        BudgetDetails(budget: saved)
+                    }.frame(width: 306).background(Color(white: dark ? 0.11 : 0.98))
+                        .environment(\.colorScheme, dark ? .dark : .light)
+                    let renderer = ImageRenderer(content: panel)
+                    renderer.scale = 2
+                    try! NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])!
+                        .write(to: URL(fileURLWithPath: output).appendingPathComponent("saved-\(dark).png"))
+                }
+            }
+        }
+        record(17.8, 25 + saved.target!, reset: 168.5)
+        let matched = history.budget(at: time(17.8), calendar: calendar, plan: resetPlan)!
+        precondition(matched.resetForecast == .onTarget && matched.paceAction == .onPace && matched.signal == .onTrack)
+        precondition(matched.availableNow! < saved.availableNow! && matched.guidance == "On target")
+        record(18.8, 100, reset: 168.5)
+        let empty = history.budget(at: time(18.8), calendar: calendar, plan: resetPlan)!
+        precondition(empty.resetForecast == .exhausted && empty.advice == "0%" && empty.forecastRow == nil)
+
+        for speed in [2.0, saved.target!] {
+            history.clear()
+            record(0.5, 0, reset: 168.5)
+            record(15.8, 25 - speed, reset: 168.5)
+            record(16.8, 25, reset: 168.5)
+            let samePool = history.budget(at: time(16.8), calendar: calendar, plan: resetPlan)!
+            precondition(samePool.remaining == saved.remaining && samePool.savingsSummary == saved.savingsSummary)
+            precondition(samePool.target == saved.target && samePool.forecastRow?.label == "Unused at reset")
+            if speed == 2 {
+                precondition(samePool.paceAction == .speedUp && samePool.guidance == "Speed up")
+                precondition(samePool.forecastRow?.value == "≈ " + budgetPercent(56.6))
+            } else {
+                precondition(samePool.resetForecast == .onTarget && samePool.paceAction == .onPace)
+            }
+        }
+
         // Measure a full status item with a countdown, reserve and pace arrow.
         history.clear()
         let sampleHour = 14.8875
@@ -830,16 +890,23 @@ enum DailyBudgetChecks {
         record(sampleHour, 10, reset: 168.502)
         let active = GlobalBudgetPlan(id: "compact", deadline: time(26), budget: read(sampleHour)!)!
         let sample = history.budget(at: time(sampleHour), calendar: calendar, plan: active)!
-        let bar = MenuBarPresentation.usageImage(
-            windows: [UsageWindow(kind: .secondary, usedPercent: 10, resetAt: nil, limitWindowSeconds: 604800)],
-            showsPercentages: true, showsProgress: true, textSize: .small,
-            subtitle: NSAttributedString(string: "Updated: 14:52", attributes: MenuBarPresentation.captionAttributes()),
-            dimsTitle: false, daily: sample)
+        func resetBar(_ kind: UsageWindowKind, percentages: Bool = true) -> NSImage {
+            MenuBarPresentation.usageImage(
+                windows: [UsageWindow(kind: kind, usedPercent: 10, resetAt: nil,
+                                      limitWindowSeconds: kind == .secondary ? 604800 : 18000)],
+                showsPercentages: percentages, showsProgress: true, textSize: .small,
+                subtitle: NSAttributedString(string: "Updated: 14:52", attributes: MenuBarPresentation.captionAttributes()),
+                dimsTitle: false, daily: sample)
+        }
+        let bar = resetBar(.secondary)
+        let meterWidth = sample.statusWidth + MenuBarPresentation.sectionGap(for: 2)
+        precondition(resetBar(.primary).size.width == bar.size.width + meterWidth)
+        precondition(resetBar(.secondary, percentages: false).size.width >= bar.size.width + meterWidth)
         let fullBar = MenuBarPresentation.notice(title: "Reset in ~11h", subtitle: "28/12, 02:00",
                                                  color: .systemRed, beside: bar, textSize: .small)
         let length = MenuBarPresentation.itemLength(for: fullBar)
         precondition(sample.paceAction == .speedUp && sample.availableNow == 46.4)
-        precondition(length <= 261 && fullBar.size.height == bar.size.height,
+        precondition(length <= 205 && fullBar.size.height == bar.size.height,
                      "Keep the full status item compact at small text size: \(length)")
         print("Status item with countdown and pace: \(length) × \(fullBar.size.height) pt")
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
