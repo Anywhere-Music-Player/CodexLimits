@@ -763,6 +763,20 @@ private func signedPoints(_ amount: Double) -> String {
     return sign + value
 }
 
+extension WeeklyOutlook {
+    func preferenceChange(from percent: Int) -> (label: String, color: Color, help: String)? {
+        // The balance already excludes today's spending. Include the fractional reset day.
+        guard futureWeight >= 1 else { return nil }
+        let daily = (available / futureWeight * 100).rounded() / 100
+        let difference = daily - Double(percent)
+        guard difference != 0 else { return nil }
+        let sign = difference > 0 ? "+" : "−"
+        let help = String(format: String(localized: "If you stop now, you can use %@ per day from tomorrow until reset."),
+                          budgetPercent(daily))
+        return ("(" + sign + budgetPercent(abs(difference)) + ")", difference > 0 ? .green : .red, help)
+    }
+}
+
 struct BudgetDetails: View {
     let budget: DailyBudget
     @Binding var percent: Int
@@ -822,11 +836,18 @@ struct BudgetDetails: View {
 
     private var ordinaryDetails: some View {
         VStack(spacing: 7) {
-            HStack {
+            HStack(spacing: 5) {
                 Text("Preferred daily budget")
                 Spacer()
+                if let change = budget.weekly?.preferenceChange(from: percent) {
+                    Text(change.label)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(change.color)
+                        .help(Text(change.help))
+                }
                 Text(budgetPercent(Double(percent))).fontWeight(.semibold)
             }
+            .lineLimit(1).minimumScaleFactor(0.88)
             HStack(spacing: 7) {
                 let range = DailyBudgetSettings.range
                 Text((Double(range.lowerBound) / 100).formatted(.percent))

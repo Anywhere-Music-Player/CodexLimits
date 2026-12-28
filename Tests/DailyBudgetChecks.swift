@@ -655,6 +655,17 @@ enum DailyBudgetChecks {
         }
         precondition(outlook(nil) == nil && outlook(12) == nil && outlook(200) == nil)
         let noonReset = outlook(60)!
+        let estimate = WeeklyOutlook(now: time(19.7), measured: time(19.7), reset: time(181.85),
+                                     used: 3, spent: 3, target: 14, calendar: calendar)!
+        let bonus = estimate.preferenceChange(from: 14)!
+        precondition(bonus.label == "(+" + budgetPercent(0.75) + ")" && bonus.color == .green)
+        precondition(bonus.help.contains(budgetPercent(14.75)) && bonus.help.contains("from tomorrow"))
+        let deficit = estimate.preferenceChange(from: 15)!
+        precondition(deficit.label == "(−" + budgetPercent(0.25) + ")" && deficit.color == .red)
+        precondition(deficit.help == bonus.help)
+        precondition(outlook(48, used: 86)!.preferenceChange(from: 14) == nil)
+        precondition(outlook(36)!.preferenceChange(from: 14) == nil)
+        precondition(outlook(24)!.preferenceChange(from: 14) == nil)
         let proposed = noonReset.projection(extra: noonReset.today)
         precondition(proposed.spare == 17.5 && proposed.borrowed == 0 && proposed.perDay == 13)
         precondition(noonReset.projection(extra: 24.5).borrowed == 1)
