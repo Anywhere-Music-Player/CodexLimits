@@ -1,6 +1,20 @@
 import SwiftUI
 
 extension DailyBudget {
+    private var roundedPlanDelta: Double { (planDelta * 10).rounded() / 10 }
+
+    var dailySavingsRow: (label: String, value: String, color: Color)? {
+        guard globalPlan == nil, allowance > 0 else { return nil }
+        let delta = roundedPlanDelta
+        let amount = budgetPercent(abs(delta))
+        if delta < 0 {
+            return (String(localized: "Spent above plan"), (partial ? "≥ " : "") + amount, .red)
+        }
+        // Missing readings may include spending that we cannot attribute to today.
+        return (String(localized: "Saved so far"), (partial ? "≤ " : "") + amount,
+                delta > 0 && !partial ? .green : .secondary)
+    }
+
     var chartLabel: String {
         if globalPlan != nil { return now.formatted(date: .omitted, time: .shortened) }
         let bound = partial ? "≤ " : ""
@@ -8,7 +22,7 @@ extension DailyBudget {
             return bound + String(format: String(localized: "%@ pp today"), signedPoints(-overrun))
         }
         if planStatus == .exhausted { return budgetPercent(0) }
-        let delta = (planDelta * 10).rounded() / 10
+        let delta = roundedPlanDelta
         return bound + String(format: String(localized: "%@ pp"), signedPoints(delta == 0 ? 0 : delta))
     }
 
@@ -429,6 +443,14 @@ struct DailyBudgetView: View {
                 axisLabel(budget.noon)
             }
             .font(.caption).foregroundStyle(.secondary)
+            if let savings = budget.dailySavingsRow {
+                HStack {
+                    Text(savings.label)
+                    Spacer()
+                    Text(savings.value).fontWeight(.semibold).foregroundStyle(savings.color)
+                }
+                .accessibilityElement(children: .combine)
+            }
             if let target = budget.target, target > 0 {
                 HStack {
                     Text(budget.targetLabel)
