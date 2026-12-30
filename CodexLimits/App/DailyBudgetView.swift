@@ -213,11 +213,16 @@ extension DailyBudget {
             .font: font,
             .foregroundColor: planColor(text: true)
         ])
-        if adjusted && pausedBalance == nil {
-            caption.append(NSAttributedString(string: " (−" + budgetPercent(reduction) + ")", attributes: [
-                .font: font, .foregroundColor: NSColor.systemRed
-            ]))
-        }
+        guard globalPlan == nil, paceRemaining > 0, !spendingReserve else { return caption }
+        let delta = roundedPlanDelta
+        guard delta != 0 else { return caption }
+        // Missing readings can only lower the signed difference from the dashed line.
+        let bound = partial ? "≤ " : ""
+        let sign = delta < 0 ? "−" : "+"
+        let color: NSColor = delta < 0 ? .systemRed : (partial ? .secondaryLabelColor : MenuBarPresentation.metricColor(.normal))
+        caption.append(NSAttributedString(string: " (" + bound + sign + budgetPercent(abs(delta)) + ")", attributes: [
+            .font: font, .foregroundColor: color
+        ]))
         return caption
     }
 

@@ -27,12 +27,14 @@ Use this reference when changing the menu, history, diagnostics or reset logic. 
 | 17 points spent after the refill | Daily history totals 47. The active plan was 13.98. Show about 14 green and +3 red. Hover shows 13.98 and 3.02 over. |
 | Next midnight with 83 left and a reset six days later at 03:38 | Today's usage is 0. Divide 83 by about 6.152 shares to get 13.49. The reduction from 14 is 0.51. |
 | Another point spent today | 12.49 available. The plan remains 13.49 because R drops by one while S rises by one. |
+| 3 spent by 01:14 | The dashed line allows 0.69 so far. Show 10.49% (−2.3%) in the menu bar and −0.51% beside the preferred 14%. |
 | Stop now at the opening balance of 83 | The hypothetical rate is 83 divided by about 5.152 future shares, or 16.11 per full day. The +2.11 difference belongs only in the preview. |
 | Change P to 13 | The reduction disappears. Archived amounts, plans and splits stay unchanged. |
 
 ## 🎛️ What each number means
 
-- **Daily reduction** compares today's plan, rounded to hundredths, with P. Show it beside the remaining amount and in Budget details. Yellow **Reduced by** takes precedence over a healthy pace. Faster spending retains the stronger warning. A reduction alone does not add a pace marker. When paused, the red overrun replaces the meter.
+- **Daily reduction** compares today's plan, rounded to hundredths, with P. Show it beside **Preferred daily budget** in Budget details. Yellow **Reduced by** takes precedence over a healthy pace. Faster spending retains the stronger warning. A reduction alone does not add a pace marker. When paused, the red overrun replaces the meter.
+- **Menu bar** shows the available amount followed by the signed difference from the daily dashed line, rounded to tenths. A positive value means savings and a negative value means excess spending so far. With partial history the difference is an upper bound. Keep possible savings neutral. Omit the difference at rounded zero, on reserve, while paused and during global plans.
 - **Saved so far** and **Spent above plan** compare spending with the dashed line at this moment. The line runs from midnight or refill to the earlier of midnight and reset. Local noon stays centered on 23- and 25-hour days. Never add savings to the available balance.
 - **Current** uses the last hour of readings, with at least ten minutes of history. **Target** divides the available allocation by hours remaining. Early charges below one fifth of the plan get a grace period for pace warnings. Exhaustion takes priority.
 - **What if I use more today?** simulates additional spending without changing history. **Stop now** divides R by F when at least one full day remains. With less time left, show the allocation up to the actual reset. Keep this forecast separate from today's reduction.
@@ -66,7 +68,8 @@ Run `bash Scripts/check-presentation.sh`. The [daily checks](../Tests/DailyBudge
 
 | Change | Behavior to preserve |
 | --- | --- |
-| 31 Dec 2026 | Align the charts, pace rows and schedules. Test both independent disclosures in wide and narrow menus, including short screens. |
+| 31 Dec 2026 | Match the signed menu bar difference to the daily chart. Test the 01:14 example, savings, partial readings and rounded zero. |
+| 01b4434 | Align the charts, pace rows and schedules. Test both independent disclosures in wide and narrow menus, including short screens. |
 | 860f7dc | Open the saved details panel on the right. Compare the preferred and adjusted paths and label the last partial day. |
 | 58b4dda | Expose reduced plans after midnight, isolate Stop now and split historical overspending. |
 | ba6989d | Show the signed overrun above Pause today, keeping usable reserve separate. |

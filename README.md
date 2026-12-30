@@ -49,7 +49,9 @@ Click **Budget details** to open a second column on the right. The daily chart a
 
 Open **What if I use more today?** below the charts to preview how much you would borrow from later days. It works with Budget details open or closed. The menu remembers both disclosure states separately. The simulated amount never changes your budget or usage history.
 
-After midnight, **13.49% (−0.51%)** means 13.49% is available from a preferred 14%. The reduction is already included. Yellow **Reduced by** means the weekly balance requires a smaller plan, even before today's first charge. **Stop now** previews tomorrow if you leave the entire remaining allowance unused.
+In the menu bar, **10.49% (−2.3%)** means you have 10.49% left today and have spent 2.3 percentage points more than the dashed line allows so far. A plus means you have spent less. The difference disappears when it rounds to zero.
+
+The **−0.51%** beside **Preferred daily budget** explains how the weekly balance reduced your preferred 14% to 13.49% today. Spending 3% leaves 10.49%. **Stop now** previews tomorrow if you leave the entire remaining allowance unused.
 
 <sub>26.12.7 · Examples use sample data. The app renders the charts, meters and settings. The surrounding menu layout and command rows are simulated. Times follow the local clock.</sub>
 

@@ -207,6 +207,7 @@ enum DailyBudgetChecks {
         precondition(partial.partial && partial.spent == 2 && partial.pace == 2)
         precondition(partial.target == 0.5 && partial.depletion == time(7.5))
         precondition(partial.dailySavingsRow?.value.hasPrefix("≥ ") == true)
+        precondition(partial.statusCaption.string == partial.advice + " (≤ −" + budgetPercent(0.9) + ")")
         precondition(partial.targetCaption.hasPrefix("≤ ") && partial.paceCaption.hasPrefix("↓ "))
         precondition(partial.chartPoints().first!.x == 1.0 / 24)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
@@ -237,6 +238,7 @@ enum DailyBudgetChecks {
         precondition(observed.partial && observed.spent == 6 && observed.planStatus == .ahead)
         precondition(observed.chartLabel.hasPrefix("≤ +") && observed.target != nil && observed.depletion == nil)
         precondition(observed.dailySavingsRow?.value.hasPrefix("≤ ") == true)
+        precondition(observed.statusCaption.string.hasPrefix(observed.advice + " (≤ +"))
         precondition(observed.planColor() != NSColor.systemBlue)
         record(17, 45)
         precondition(read(17)?.spendingReserve == true && read(17)?.planStatus == .exhausted)
@@ -493,7 +495,7 @@ enum DailyBudgetChecks {
             precondition(abs(current.meterFraction - current.remaining / 13) < 1e-9)
             precondition(outlook.days[1].fraction == 1 && outlook.days[2].fraction < 1)
             let label = 0.0734.formatted(.percent.precision(.fractionLength(2)))
-            precondition(current.statusCaption.string == label + " (−" + budgetPercent(3.66) + ")" && current.advice == label)
+            precondition(current.advice == label && current.statusCaption.string == label + " (+" + current.dailySavingsRow!.value + ")")
             precondition(current.availableNow! <= current.planDelta && current.availableNow! <= current.remaining)
             precondition(current.planMarker == nil && current.adjusted)
             precondition(abs(current.allowance - 9.33766) < 0.00001)
@@ -515,7 +517,18 @@ enum DailyBudgetChecks {
         precondition(burst.usage.last?.plan == burst.allowance)
         precondition(burst.spent == 3 && abs(burst.paceRemaining - 6.34) < 0.005)
         precondition(burst.dailySavingsRow?.label == "Saved so far" && burst.dailySavingsRow?.value == budgetPercent(3.9))
-        precondition(burst.statusCaption.string.hasPrefix(burst.advice + " (−"))
+        precondition(burst.statusCaption.string == burst.advice + " (+" + budgetPercent(3.9) + ")")
+        func checkDeltaColor(_ sample: DailyBudget, _ expected: NSColor) {
+            for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+                NSAppearance(named: appearance)!.performAsCurrentDrawingAppearance {
+                    let caption = sample.statusCaption
+                    let color = caption.attribute(.foregroundColor, at: caption.length - 1, effectiveRange: nil) as! NSColor
+                    precondition(color.usingColorSpace(.sRGB)! == expected.usingColorSpace(.sRGB)!)
+                }
+            }
+        }
+        checkDeltaColor(burst, MenuBarPresentation.metricColor(.normal))
+        checkDeltaColor(observed, .secondaryLabelColor)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
             let renderer = ImageRenderer(content: DailyBudgetView(budget: burst)
                 .background(Color(white: 0.11)).environment(\.colorScheme, .dark))
@@ -558,7 +571,8 @@ enum DailyBudgetChecks {
         precondition(warning.guidance == "Spent more" && warning.guidanceStyle.symbol == "exclamationmark.circle")
         precondition(warning.signal == .abovePlan && warning.adjusted)
         precondition(warning.dailySavingsRow?.label == "Spent above plan" && warning.dailySavingsRow?.value == budgetPercent(0.4))
-        precondition(warning.statusCaption.string.hasPrefix(warning.advice + " (−"))
+        precondition(warning.statusCaption.string == warning.advice + " (−" + budgetPercent(0.4) + ")")
+        checkDeltaColor(warning, .systemRed)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
             let renderer = ImageRenderer(content: DailyBudgetView(budget: warning)
                 .background(Color.white).environment(\.colorScheme, .light))
@@ -616,7 +630,7 @@ enum DailyBudgetChecks {
         precondition(yesterday.overBudgetLabels?.within == "14%" && yesterday.overBudgetLabels?.excess == "+3%")
         precondition(rollover.signal == .reduced && rollover.spent == 0 && rollover.weekly?.available == 83)
         precondition(rollover.advice == budgetPercent(13.49) && rollover.guidance == "Reduced by " + budgetPercent(0.51))
-        precondition(rollover.statusCaption.string == budgetPercent(13.49) + " (−" + budgetPercent(0.51) + ")")
+        precondition(rollover.statusCaption.string == budgetPercent(13.49))
         precondition(abs(rollover.weekly!.days.map(\.amount).reduce(0, +) - 83) < 0.0001)
         precondition(rollover.weekly?.dailyIfStopped == 16.11)
         let preview = GlobalBudgetPlan(id: "midnight", deadline: time(29), budget: rollover)!
@@ -687,6 +701,19 @@ enum DailyBudgetChecks {
         precondition(read(25)!.advice == budgetPercent(12.49) && read(25)!.reduction == rollover.reduction)
         history.settings.percent = 13
         precondition(!read(25)!.adjusted && read(25)!.usage[5].overBudget == 3.02)
+        // At 01:14 the weekly adjustment is 0.51, but spending is 2.3 above the dashed line.
+        history.settings.percent = 14
+        let at0114 = 25 + 14.0 / 60
+        record(at0114, 20, reset: resetHour + 168)
+        let behind = read(at0114)!
+        precondition(behind.reduction == rollover.reduction && behind.dailySavingsRow?.value == budgetPercent(2.3))
+        precondition(behind.statusCaption.string == budgetPercent(10.49) + " (−" + budgetPercent(2.3) + ")")
+        if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
+            let bar = behind.statusImage(beside: nil, textSize: .small)
+            try NSBitmapImageRep(data: bar.tiffRepresentation!)!.representation(using: .png, properties: [:])!
+                .write(to: URL(fileURLWithPath: output).appendingPathComponent("pace-caption.png"))
+        }
+        history.settings.percent = 13
         record(26, 0, reset: 194)
         precondition(read(26)!.signal == .starting && read(26)!.reduction == 0 && read(26)!.spent == 0)
         history.clear()
@@ -708,7 +735,8 @@ enum DailyBudgetChecks {
             record(hour, Double(32 + spent))
             let day = read(hour)!
             let label = [11: "2%", 15: "1% spare", 16: "Pause today", 17: "Pause today"][spent]!
-            precondition(day.statusCaption.string == label && label == day.advice)
+            let deviation = spent == 11 ? " (−" + budgetPercent(0.4) + ")" : ""
+            precondition(day.statusCaption.string == label + deviation && label == day.advice)
             precondition(day.pausedBalance == (spent >= 16 ? "−" + budgetPercent(Double(spent - 13)) : nil))
             precondition(abs(day.planMarker! - (1 - hour / 24)) < 1e-9)
             precondition(day.meterFraction == max(0, 13 - Double(spent)) / 13)
@@ -937,7 +965,7 @@ enum DailyBudgetChecks {
         precondition(planned.paceAction == .speedUp && planned.paceCaption.hasPrefix("↑ "))
         precondition(planned.paceAction.color == .systemRed && planned.accessibilityLabel.contains("Speed up"))
         precondition(planned.pace == ahead.pace && planned.target! > ahead.target!)
-        precondition(ahead.availableNow == 6.1 && ahead.statusCaption.string == "12%")
+        precondition(ahead.availableNow == 6.1 && ahead.statusCaption.string == "12% (+" + budgetPercent(6.1) + ")")
         precondition(planned.signal == .speedUp && planned.guidance == "Speed up")
         precondition(planned.resetForecast == .unused(86.25) && planned.forecastRow?.label == "Unused at reset")
         precondition(early.availableNow == nil && observed.availableNow == nil && over.availableNow == nil)
