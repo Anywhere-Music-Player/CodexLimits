@@ -23,6 +23,7 @@ xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -module-cache-path "${SWIFT_
   CodexLimitsShared/UsageModels.swift \
   CodexLimitsShared/CodexWidgetContentView.swift \
   CodexLimits/App/DailyBudget.swift CodexLimits/App/DailyBudgetView.swift \
+  CodexLimits/App/BudgetForecast.swift \
   CodexLimits/App/AppState.swift \
   CodexLimits/App/PublicResets.swift \
   CodexLimits/App/PublicResetMenu.swift \

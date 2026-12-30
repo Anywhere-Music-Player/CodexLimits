@@ -542,6 +542,7 @@ struct WeeklyOutlook {
         let date: Date
         let amount: Double
         let fraction: Double
+        let weight: Double
         var id: Date { date }
     }
 
@@ -605,16 +606,16 @@ struct WeeklyOutlook {
         // always compare unrounded amounts with a full day's recommendation.
         let scale = weight > 0 ? perDay : share
         var total = 0.0
-        func allocation(_ date: Date, _ value: Double) -> Allocation {
+        func allocation(_ date: Date, _ value: Double, weight: Double) -> Allocation {
             let before = (100 * total).rounded()
             total += value
             let displayed = ((100 * total).rounded() - before) / 100
             return Allocation(date: date, amount: displayed,
-                              fraction: scale > 0 ? min(1, value / scale) : 0)
+                              fraction: scale > 0 ? min(1, value / scale) : 0, weight: weight)
         }
-        var rows = [allocation(day.start, today)]
+        var rows = [allocation(day.start, today, weight: 1)]
         for item in future {
-            rows.append(allocation(item.date, item.weight * perDay))
+            rows.append(allocation(item.date, item.weight * perDay, weight: item.weight))
         }
         days = rows
     }

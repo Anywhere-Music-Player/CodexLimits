@@ -286,55 +286,63 @@ struct DailyBudgetMenu: View {
     var body: some View {
         let budget = state.dailyBudget ?? initial
         if details {
-            BudgetDetails(budget: budget, percent: $state.dailySettings.percent)
+            ScrollView(.vertical) {
+                BudgetDetails(budget: budget, percent: $state.dailySettings.percent)
+            }
         } else {
             DailyBudgetView(budget: budget, openHistory: openHistory)
         }
     }
 
     @MainActor
-    func detailsItem(defaults: UserDefaults = .standard) -> NSMenuItem {
-        let title = String(localized: "Budget details")
-        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        let content = NSHostingView(rootView: DailyBudgetMenu(state: state, initial: initial, details: true))
-        item.view = BudgetDisclosureView(title: title, content: content, defaults: defaults)
-        return item
-    }
-
-    @MainActor
-    func menuItem() -> NSMenuItem {
+    func menuItem(defaults: UserDefaults = .standard, onToggle: (() -> Void)? = nil) -> NSMenuItem {
         let item = NSMenuItem()
         var content = self
         content.openHistory = { [weak item] in
             item?.menu?.cancelTracking()
             DispatchQueue.main.async { SettingsWindowController.shared.show(.dailyUsage) }
         }
-        let view = NSHostingView(rootView: content)
-        view.setFrameSize(view.fittingSize)
+        let summary = NSHostingView(rootView: content)
+        let panel = NSHostingView(rootView: DailyBudgetMenu(state: state, initial: initial, details: true))
+        panel.sizingOptions = []
+        let view = BudgetDisclosureView(summary: summary, content: panel, defaults: defaults)
+        view.onToggle = onToggle
         item.view = view
         return item
     }
 }
 
-// A custom menu view receives clicks without dismissing the menu. AppKit follows
-// changes to its frame while tracking, so the rows below move with the disclosure.
+// Keep both columns in one tracking view. Only the summary determines its height.
 @MainActor
 final class BudgetDisclosureView: NSView {
-    private static let key = "CodexLimits.budgetDetailsExpanded"
+    nonisolated private static let key = "CodexLimits.budgetDetailsExpanded"
+    private static let left: CGFloat = 306
+    private static let right: CGFloat = 290
     private let defaults: UserDefaults
-    private let content: NSView
+    private let separator = NSBox()
+    var onToggle: (() -> Void)?
+    let summary: NSView
+    let content: NSView
     let button: NSButton
     private(set) var expanded: Bool
 
     override var isFlipped: Bool { true }
 
-    init(title: String, content: NSView, defaults: UserDefaults) {
+    nonisolated static func isExpanded(in defaults: UserDefaults) -> Bool {
+        (defaults.object(forKey: key) as? Bool) ?? true
+    }
+
+    init(summary: NSView, content: NSView, defaults: UserDefaults) {
+        self.summary = summary
         self.content = content
         self.defaults = defaults
-        expanded = (defaults.object(forKey: Self.key) as? Bool) ?? true
+        expanded = Self.isExpanded(in: defaults)
+        let title = String(localized: "Budget details")
         button = NSButton(title: title, target: nil, action: nil)
         super.init(frame: .zero)
-        autoresizingMask = [.width]
+        separator.boxType = .separator
+        addSubview(summary)
+        addSubview(separator)
         button.target = self
         button.action = #selector(toggleDetails)
         button.isBordered = false
@@ -344,7 +352,6 @@ final class BudgetDisclosureView: NSView {
         button.setAccessibilityLabel(title)
         addSubview(button)
         addSubview(content)
-        setFrameSize(NSSize(width: max(306, content.fittingSize.width), height: 0))
         updateDisclosure()
     }
 
@@ -354,6 +361,7 @@ final class BudgetDisclosureView: NSView {
         expanded.toggle()
         defaults.set(expanded, forKey: Self.key)
         updateDisclosure()
+        onToggle?()
     }
 
     private func updateDisclosure() {
@@ -362,22 +370,22 @@ final class BudgetDisclosureView: NSView {
             .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
         button.setAccessibilityExpanded(expanded)
         content.isHidden = !expanded
-        resizeToFit()
+        separator.isHidden = !expanded
+        setFrameSize(NSSize(width: Self.left + (expanded ? Self.right : 0), height: menuHeight))
         needsLayout = true
     }
 
-    private func resizeToFit() {
-        let height = 26 + (expanded ? ceil(content.fittingSize.height) : 0)
-        if frame.height != height { setFrameSize(NSSize(width: frame.width, height: height)) }
-    }
+    private var menuHeight: CGFloat { ceil(summary.fittingSize.height) + 26 }
 
     override func layout() {
         super.layout()
-        // Refresh the height after a new reading or a change to the preferred budget.
-        resizeToFit()
-        button.frame = NSRect(x: 12, y: 0, width: bounds.width - 24, height: 26)
+        let height = menuHeight
+        if frame.height != height { setFrameSize(NSSize(width: frame.width, height: height)) }
+        summary.frame = NSRect(x: 0, y: 0, width: Self.left, height: height - 26)
+        button.frame = NSRect(x: 12, y: height - 26, width: Self.left - 24, height: 26)
         if expanded {
-            content.frame = NSRect(x: 0, y: 26, width: bounds.width, height: bounds.height - 26)
+            separator.frame = NSRect(x: Self.left, y: 0, width: 1, height: height)
+            content.frame = NSRect(x: Self.left, y: 0, width: Self.right, height: height)
         }
     }
 }
@@ -853,9 +861,9 @@ struct BudgetDetails: View {
             }
         }
         .font(.system(size: 13)).monospacedDigit()
-        .frame(minWidth: 278, maxWidth: .infinity)
+        .frame(width: 266)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 14).padding(.top, 5).padding(.bottom, 10)
+        .padding(.horizontal, 12).padding(.vertical, 6)
     }
 
     private var globalDetails: some View {
@@ -881,12 +889,61 @@ struct BudgetDetails: View {
             }
             Text("Global reset time may change. Your regular daily plan resumes automatically.")
                 .font(.caption).foregroundStyle(.secondary)
-                .frame(width: 278, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var ordinaryDetails: some View {
-        VStack(spacing: 7) {
+        VStack(spacing: 3) {
+            if let week = budget.weekly {
+                if let forecast = BudgetForecast(budget: budget) {
+                    BudgetForecastView(forecast: forecast, budget: budget, week: week)
+                    Divider()
+                }
+                HStack {
+                    Text("Daily plan").fontWeight(.semibold)
+                    Spacer()
+                    Text("Current pace").foregroundStyle(.secondary)
+                    Text(budget.pace.map(rate) ?? "…").foregroundStyle(.secondary)
+                }.font(.system(size: 11))
+                VStack(spacing: 1) {
+                    ForEach(week.days) { day in
+                        let today = day.id == week.days.first?.id
+                        HStack(spacing: 6) {
+                            Text(day.date, format: .dateTime.day().month(.abbreviated))
+                            if today {
+                                Text(budget.spendingReserve ? String(localized: "Reserve available") : String(localized: "Remaining"))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            } else if day.weight < 1 {
+                                Text(String(format: String(localized: "Until %@"), week.reset.formatted(.dateTime.hour().minute())))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
+                            Capsule().fill(.secondary.opacity(0.18))
+                                .frame(width: 64, height: 5)
+                                .overlay(alignment: .leading) {
+                                    Capsule().fill(today ? Color(nsColor: budget.planColor()) : (day.weight < 1 ? Color.blue : Color.secondary))
+                                        .frame(width: 64 * day.fraction)
+                                        .opacity(today ? 1 : 0.65)
+                                }
+                                .accessibilityHidden(true)
+                            let bound = today && budget.partial && !budget.spendingReserve ? "≤ " : ""
+                            Text(bound + budgetPercent(day.amount))
+                                .frame(minWidth: 60, alignment: .trailing)
+                                .fontWeight(today ? .semibold : .regular)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .font(.system(size: 11))
+                Divider()
+            } else {
+                HStack {
+                    Text("Current pace")
+                    Spacer()
+                    Text(budget.pace.map(rate) ?? "…")
+                }.font(.caption).foregroundStyle(.secondary)
+            }
             HStack(spacing: 5) {
                 Text("Preferred daily budget")
                 Spacer()
@@ -911,48 +968,6 @@ struct BudgetDetails: View {
                 Text((Double(range.upperBound) / 100).formatted(.percent))
             }
             .font(.caption).foregroundStyle(.secondary)
-            if let week = budget.weekly {
-                Divider()
-                VStack(spacing: 5) {
-                    ForEach(week.days) { day in
-                        let today = day.id == week.days.first?.id
-                        HStack(spacing: 6) {
-                            Text(day.date, format: .dateTime.day().month(.abbreviated))
-                            if today {
-                                Text(budget.spendingReserve ? String(localized: "Reserve available") : String(localized: "Remaining"))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer(minLength: 0)
-                            Capsule().fill(.secondary.opacity(0.18))
-                                .frame(width: 64, height: 5)
-                                .overlay(alignment: .leading) {
-                                    Capsule().fill(today ? Color(nsColor: budget.planColor()) : Color.secondary)
-                                        .frame(width: 64 * day.fraction)
-                                        .opacity(today ? 1 : 0.65)
-                                }
-                                .accessibilityHidden(true)
-                            let bound = today && budget.partial && !budget.spendingReserve ? "≤ " : ""
-                            Text(bound + budgetPercent(day.amount))
-                                .frame(minWidth: 60, alignment: .trailing)
-                                .fontWeight(today ? .semibold : .regular)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-                .font(.system(size: 12))
-                if week.balance > 0 && !budget.spendingReserve {
-                    HStack {
-                        Text("Weekly reserve")
-                        Spacer()
-                        Text(budgetPercent(week.balance))
-                    }
-                }
-            }
-            HStack {
-                Text("Current pace")
-                Spacer()
-                Text(budget.pace.map(rate) ?? "…")
-            }.font(.caption).foregroundStyle(.secondary)
             if let week = budget.weekly, week.futureWeight > 0, week.available > 0 {
                 BudgetPreview(budget: budget, week: week)
                     .id(week.dailyPlan)
@@ -970,7 +985,7 @@ private struct BudgetPreview: View {
         let extra = min(week.available, selection ?? budget.remaining)
         let projection = week.projection(extra: extra)
         let toGoal = min(week.available, max(0, budget.preferred - budget.spent))
-        VStack(spacing: 4) {
+        VStack(spacing: 2) {
             HStack {
                 Text("What if I use more today?")
                 Spacer()

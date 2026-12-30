@@ -43,7 +43,11 @@ On the right, 28% divided across three days gives about 9.33% per day. After spe
 
 The menu bar shows the balance without adding the savings to it. The left example has 9 percentage points left, including 6.2 saved by spending less than the original plan. When a global reset plan uses the same balance as the weekly indicator, the menu bar shows that balance only once.
 
-Expand **Budget details** to see daily allocations, your weekly reserve and **What if I use more today?** Move the slider to preview how much you would borrow from later days. The preview leaves your settings and usage history untouched. The menu remembers whether you left the section open.
+Click **Budget details** to open a second column on the right. The daily chart and history stay on the left. The menu keeps the same height and remembers your choice across launches.
+
+**Forecast until reset** compares your preferred daily budget with the remaining weekly balance. Blue shows recorded usage. If your preference would exhaust the balance early, a dashed red line shows when, and green shows the daily plan that lasts until reset. Otherwise, the panel shows the weekly reserve at your preferred rate. The last partial day includes the reset time.
+
+Use **What if I use more today?** to preview how much you would borrow from later days. The preview leaves your settings and usage history untouched.
 
 After midnight, **13.49% (−0.51%)** means 13.49% is available from a preferred 14%. The reduction is already included. Yellow **Reduced by** means the weekly balance requires a smaller plan, even before today's first charge. **Stop now** previews tomorrow if you leave the entire remaining allowance unused.
 

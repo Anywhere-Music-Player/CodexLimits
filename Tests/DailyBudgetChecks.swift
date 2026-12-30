@@ -77,35 +77,37 @@ enum DailyBudgetChecks {
             precondition(DailyHistory(defaults: defaults).settings.percent == value)
         }
         let budgetMenu = DailyBudgetMenu(state: AppState(startsServices: false), initial: budget)
-        let item = budgetMenu.menuItem()
-        let details = budgetMenu.detailsItem(defaults: defaults)
-        let menu = NSMenu()
-        menu.autoenablesItems = false
-        menu.addItem(item)
-        menu.addItem(details)
-        menu.addItem(withTitle: "Refresh", action: nil, keyEquivalent: "")
-        let fullMenuHeight = menu.size.height
-        precondition(details.submenu == nil)
-        let disclosure = details.view as! BudgetDisclosureView
+        var toggles = 0
+        func makeMenu() -> NSMenu {
+            let menu = NSMenu()
+            menu.autoenablesItems = false
+            menu.addItem(budgetMenu.menuItem(defaults: UserDefaults(suiteName: domain)!) { toggles += 1 })
+            menu.addItem(withTitle: "Refresh", action: nil, keyEquivalent: "")
+            return menu
+        }
+        let menu = makeMenu()
+        let item = menu.items[0]
+        let disclosure = item.view as! BudgetDisclosureView
         disclosure.layoutSubtreeIfNeeded()
-        let expandedHeight = disclosure.frame.height
-        precondition(disclosure.expanded && expandedHeight > 100 && disclosure.button.image != nil)
+        let fullSize = menu.size
+        let left = disclosure.summary.frame
+        precondition(disclosure.expanded && disclosure.frame.width == 596 && disclosure.button.image != nil)
+        precondition(disclosure.content.frame.minX == left.maxX && disclosure.content.frame.maxX == 596)
         disclosure.button.performClick(nil)
-        precondition(!disclosure.expanded && disclosure.frame.height < expandedHeight)
-        let compactMenuHeight = menu.size.height
-        precondition(fullMenuHeight > compactMenuHeight && menu.numberOfItems == 3)
-        disclosure.button.performClick(nil)
-        precondition(disclosure.expanded && menu.size.height == fullMenuHeight)
-        disclosure.button.performClick(nil)
-        print("Budget details menu height: \(compactMenuHeight) to \(fullMenuHeight)")
-
-        let restoredDetails = budgetMenu.detailsItem(defaults: UserDefaults(suiteName: domain)!)
-        let reopened = restoredDetails.view as! BudgetDisclosureView
-        precondition(!reopened.expanded && reopened.frame.height == disclosure.frame.height)
-        reopened.button.performClick(nil)
-        precondition(reopened.expanded && reopened.frame.height == expandedHeight)
-        let savedDetails = budgetMenu.detailsItem(defaults: UserDefaults(suiteName: domain)!)
-        precondition((savedDetails.view as! BudgetDisclosureView).expanded)
+        precondition(toggles == 1 && !disclosure.expanded && disclosure.content.isHidden)
+        let compactMenu = makeMenu()
+        let compactSize = compactMenu.size
+        let collapsed = compactMenu.items[0].view as! BudgetDisclosureView
+        collapsed.layoutSubtreeIfNeeded()
+        precondition(!collapsed.expanded && collapsed.frame.width == 306 && collapsed.summary.frame == left)
+        precondition(fullSize.width > compactSize.width && fullSize.height == compactSize.height)
+        collapsed.button.performClick(nil)
+        let restoredMenu = makeMenu()
+        let reopened = restoredMenu.items[0].view as! BudgetDisclosureView
+        precondition(toggles == 2 && reopened.expanded && restoredMenu.size == fullSize)
+        print("Budget details menu: \(compactSize) to \(fullSize)")
+        let spare = BudgetForecast(budget: budget)!
+        precondition(spare.runsOut == nil && spare.preferred.last?.remaining == spare.balance)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
             for (name, view) in [("collapsed", disclosure), ("expanded", reopened)] {
                 view.layoutSubtreeIfNeeded()
@@ -568,7 +570,7 @@ enum DailyBudgetChecks {
         // A refill at 03:38 gives a 13.98% share. Only spending since the refill counts.
         history.clear()
         history.settings.percent = 14
-        let resetHour = 3 + 38.0 / 60
+        let resetHour = 3 + 38.0 / 60 + 38.0 / 3600
         record(0, 39, reset: 120)
         record(3, 69, reset: 120)
         record(resetHour, 0, reset: resetHour + 168)
@@ -597,14 +599,32 @@ enum DailyBudgetChecks {
         let preview = GlobalBudgetPlan(id: "midnight", deadline: time(29), budget: rollover)!
         let temporary = history.budget(at: time(24.03), calendar: calendar, plan: preview)!
         precondition(!temporary.adjusted && temporary.signal != .reduced && temporary.statusCaption.string == "83%")
+        precondition(BudgetForecast(budget: temporary) == nil)
+        let forecast = BudgetForecast(budget: rollover)!
+        precondition(forecast.recorded.first?.remaining == 100 && forecast.recorded.last?.remaining == 83)
+        precondition(abs(forecast.balance + 3.12560185) < 0.00001)
+        precondition(abs(forecast.runsOut!.timeIntervalSince(time(144 + 24 * 13.0 / 14))) < 1)
+        precondition(forecast.early == "5h 21m" && forecast.planned.last?.date == time(resetHour + 168))
+        precondition(forecast.planned.last!.remaining < 0.00001 && rollover.weekly?.days.last?.amount == 2.05)
+        // Render both columns from the same fixture, independent of live settings.
+        let details = NSHostingView(rootView: BudgetDetails(budget: rollover))
+        let panel = BudgetDisclosureView(summary: NSHostingView(rootView: DailyBudgetView(budget: rollover)),
+                                         content: details, defaults: defaults)
+        panel.layoutSubtreeIfNeeded()
+        let naturalHeight = details.fittingSize.height
+        precondition(naturalHeight <= panel.content.frame.height, "Panel \(naturalHeight), space \(panel.content.frame.height)")
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
-            let renderer = ImageRenderer(content: VStack(spacing: 0) {
-                Image(nsImage: rollover.statusImage(beside: nil, textSize: .small))
-                DailyBudgetView(budget: rollover)
-                BudgetDetails(budget: rollover)
-            }.frame(width: 306).background(Color(white: 0.11)).environment(\.colorScheme, .dark))
-            renderer.scale = 2
-            try NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])!
+            let background = NSBox(frame: panel.bounds)
+            background.boxType = .custom
+            background.borderWidth = 0
+            background.fillColor = NSColor(white: 0.11, alpha: 1)
+            background.contentViewMargins = .zero
+            background.appearance = NSAppearance(named: .darkAqua)
+            background.addSubview(panel)
+            background.layoutSubtreeIfNeeded()
+            let rep = background.bitmapImageRepForCachingDisplay(in: background.bounds)!
+            background.cacheDisplay(in: background.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])!
                 .write(to: URL(fileURLWithPath: output).appendingPathComponent("rollover.png"))
         }
         record(25, 18, reset: resetHour + 168)
@@ -676,6 +696,10 @@ enum DailyBudgetChecks {
                 let week = day.weekly!
                 precondition(day.planStatus == .exhausted && week.today == Double(left))
                 precondition(week.balance == Double(16 - spent))
+                let path = BudgetForecast(budget: day)!
+                precondition((path.early != nil) == (spent > 16))
+                precondition(path.preferred.last?.remaining == max(0, week.balance))
+                if spent == 16 { precondition(path.runsOut == week.reset) }
                 precondition(day.chartScale > day.spent)
                 precondition(day.chartPoints().allSatisfy { (0...1).contains($0.y) })
                 if spent > 13 {
@@ -699,9 +723,11 @@ enum DailyBudgetChecks {
         precondition(read(9)!.planMarker == nil)
         history.clear()
         record(0, 100, reset: 48)
+        precondition(BudgetForecast(budget: read(0)!)?.runsOut == time(0))
         precondition(read(0)!.planStatus == .exhausted && read(0)!.chartPoints()[0].y.isFinite)
         history.clear()
         record(0, 20, reset: 200)
+        precondition(BudgetForecast(budget: read(0)!) == nil)
         precondition(read(0)!.weekly == nil && read(0)!.allowance == 13)
         precondition(BudgetDetails(budget: read(0)!).sliderValue.wrappedValue == 13)
         func outlook(_ reset: Double?, used: Double = 57, spent: Double = 7) -> WeeklyOutlook? {

@@ -37,6 +37,14 @@ Use this reference when changing the menu, history, diagnostics or reset logic. 
 - **Current** uses the last hour of readings, with at least ten minutes of history. **Target** divides the available allocation by hours remaining. Early charges below one fifth of the plan get a grace period for pace warnings. Exhaustion takes priority.
 - **What if I use more today?** simulates additional spending without changing history. **Stop now** divides R by F when at least one full day remains. With less time left, show the allocation up to the actual reset. Keep this forecast separate from today's reduction.
 
+## 📈 Forecast until reset
+
+**Budget details** uses the existing `CodexLimits.budgetDetailsExpanded` preference, open by default. Show a 290 pt panel to the right of the 306 pt summary. The summary sets the height. Allow scrolling within the panel for longer schedules. Recreate the native menu after a toggle because AppKit retains its previous maximum width.
+
+Use [BudgetForecast](../CodexLimits/App/BudgetForecast.swift) only with a valid weekly window in daily mode. Start both projections at R. Spend `max(0, P - S)` evenly over today's remaining interval for the preferred path, then P times each future day's weight. Interpolate within the first interval that reaches zero. The adjusted path uses today's allocation followed by the unrounded future rate. Do not project from the last hour's pace or deduct previous overspending again.
+
+With 83 left at midnight, P of 14 and a reset six days later at 03:38:38, the preferred path runs out around 22:17 the night before. The shortfall is 3.13 points. The adjusted plan assigns approximately 13.49 per full day and 2.05 for the last 3 hours, 38 minutes and 38 seconds. A surplus stays separate. Global plans keep their own deadline and pace.
+
 ## 📅 Recording and recovery
 
 - Store up to 50 hours of detailed samples and 30 local calendar days of totals on this Mac. Disabling tracking pauses collection. Clearing the account snapshot clears history. Skip out-of-order samples and windows outside the weekly duration tolerance.
@@ -56,7 +64,8 @@ Run `bash Scripts/check-presentation.sh`. The [daily checks](../Tests/DailyBudge
 
 | Change | Behavior to preserve |
 | --- | --- |
-| 31 Dec 2026 | Expose reduced plans after midnight, isolate Stop now and split historical overspending. |
+| 31 Dec 2026 | Open the saved details panel on the right. Compare the preferred and adjusted paths and label the last partial day. |
+| 58b4dda | Expose reduced plans after midnight, isolate Stop now and split historical overspending. |
 | ba6989d | Show the signed overrun above Pause today, keeping usable reserve separate. |
 | 8a35e25, 8cfd6fd | Separate a hypothetical future rate from savings against the dashed line. The 31 Dec change moves the forecast into the preview. |
 | 1d939a2, 8d02aea | Compare Target and Current at displayed precision and keep global guidance independent of the original line. |

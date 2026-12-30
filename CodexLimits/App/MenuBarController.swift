@@ -84,8 +84,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         if let daily = state.dailyBudget {
             let budget = DailyBudgetMenu(state: state, initial: daily)
-            menu.addItem(budget.menuItem())
-            menu.addItem(budget.detailsItem())
+            menu.addItem(budget.menuItem { [weak self, weak menu] in
+                // AppKit caches the widest item during tracking. Reopen a fresh
+                // menu at the same status button so it can shrink as well as grow.
+                menu?.cancelTrackingWithoutAnimation()
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, statusItem.isVisible else { return }
+                    statusItem.menu?.removeAllItems()
+                    configureMenu()
+                    statusItem.button?.performClick(nil)
+                }
+            })
             menu.addItem(.separator())
         }
         MenuBarPresentation.resetCreditsSection(
@@ -548,6 +557,11 @@ enum BudgetDiagnostics {
                 return row
             }
         ]
+        report["detailsExpanded"] = BudgetDisclosureView.isExpanded(in: defaults)
+        if let forecast = BudgetForecast(budget: budget) {
+            report["weeklyForecastBalance"] = forecast.balance
+            report["preferredRunsOut"] = forecast.runsOut.map(iso.string)
+        }
         report["caption"] = budget.statusCaption.string
         report["pausedBalance"] = budget.pausedBalance
         report["availableNow"] = budget.availableNow
