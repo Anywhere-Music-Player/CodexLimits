@@ -295,12 +295,13 @@ enum MenuBarPresentation {
         title: NSAttributedString,
         subtitle: NSAttributedString,
         dimsTitle: Bool,
-        titleOffset: CGFloat? = nil
+        titleOffset: CGFloat? = nil,
+        minimumWidth: CGFloat = 0
     ) -> NSImage {
         let titleSize = title.size()
         let subtitleSize = subtitle.size()
         let titleY = titleOffset ?? (ceil(subtitleSize.height) + 1)
-        let size = NSSize(width: ceil(max(titleSize.width, subtitleSize.width)),
+        let size = NSSize(width: ceil(max(minimumWidth, titleSize.width, subtitleSize.width)),
                           height: ceil(titleSize.height) + titleY)
         // Subviews with Auto Layout inside NSStatusBarButton can repeatedly invalidate
         // AppKit's menu-bar replicant snapshots. Draw both lines as a single cached image.
@@ -526,7 +527,8 @@ enum BudgetDiagnostics {
             "available": budget.advice, "usage": budget.usageLabel, "spent": budget.spent,
             "dailyPlan": budget.allowance, "preferred": budget.preferred,
             "guidance": budget.guidance, "signal": budget.signal.rawValue,
-            "markerVisible": budget.planMarker != nil, "hatched": budget.adjusted,
+            "markerVisible": budget.pausedBalance == nil && budget.planMarker != nil,
+            "hatched": budget.pausedBalance == nil && budget.adjusted,
             "color": budget.signal.color, "planDelta": budget.planDelta,
             "rawPaceTooFast": budget.paceTooFast, "partial": budget.partial,
             "history": budget.usage.map { day -> [String: Any] in
@@ -545,6 +547,7 @@ enum BudgetDiagnostics {
             }
         ]
         report["caption"] = budget.statusCaption.string
+        report["pausedBalance"] = budget.pausedBalance
         report["availableNow"] = budget.availableNow
         report["pacePerHour"] = budget.pace
         report["targetPerHour"] = budget.target

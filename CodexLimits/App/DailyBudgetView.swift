@@ -216,14 +216,29 @@ extension DailyBudget {
 
     var statusWidth: CGFloat { max(54, ceil(statusCaption.size().width)) }
 
+    var pausedBalance: String? {
+        guard globalPlan == nil, paceRemaining == 0 else { return nil }
+        let bound = partial ? "≤ " : ""
+        guard overrun > 0 else { return bound + budgetPercent(0) }
+        let amount = overrun < 0.005 ? "<" + budgetPercent(0.01) : budgetPercent(overrun)
+        return bound + "−" + amount
+    }
+
     func statusImage(beside usage: NSImage?, textSize: MenuBarTextSize, displayScale: CGFloat = 2) -> NSImage {
         let font = NSFont.monospacedDigitSystemFont(ofSize: textSize.pointSize, weight: .semibold)
         let width = statusWidth
-        let color = planColor()
-        let meter = MenuBarPresentation.meter(width: width, fraction: meterFraction, color: color,
+        let title: NSAttributedString
+        if let pausedBalance {
+            title = NSAttributedString(string: pausedBalance, attributes: [
+                .font: font, .foregroundColor: planColor(text: true)
+            ])
+        } else {
+            title = MenuBarPresentation.meter(width: width, fraction: meterFraction, color: planColor(),
                                               font: font, marker: planMarker, planWidth: planWidth,
                                               overrun: overrun > 0 ? overrun / spent : nil)
-        let daily = MenuBarPresentation.statusImage(title: meter, subtitle: statusCaption, dimsTitle: false)
+        }
+        let daily = MenuBarPresentation.statusImage(title: title, subtitle: statusCaption,
+                                                    dimsTitle: false, minimumWidth: width)
         let height = max(usage?.size.height ?? 0, daily.size.height)
         let pace = paceImage(height: height)
         return MenuBarPresentation.sections([usage, daily, pace].compactMap { $0 }, displayScale: displayScale)

@@ -318,6 +318,7 @@ enum DailyBudgetChecks {
         record(refill, 0, reset: refill + 168)
         let freshDay = read(refill)!
         precondition(freshDay.spent == 0 && freshDay.paceRemaining == 13 && freshDay.pace == nil)
+        precondition(freshDay.pausedBalance == nil)
         precondition(freshDay.paceAction == .waiting && freshDay.paceCaption == "…")
         precondition(freshDay.planFraction == 0 && freshDay.planMarker == nil && !freshDay.partial)
         precondition(freshDay.usage.last?.amount == 2 && freshDay.usageLabel == "Used since reset")
@@ -570,6 +571,32 @@ enum DailyBudgetChecks {
                 }
             }
         }
+        // A refill at 03:38 gives a 13.98% share. Only spending since the refill counts.
+        history.clear()
+        history.settings.percent = 14
+        let resetHour = 3 + 38.0 / 60
+        record(0, 39, reset: 120)
+        record(3, 69, reset: 120)
+        record(resetHour, 0, reset: resetHour + 168)
+        record(22.9, 14, reset: resetHour + 168)
+        let paused = read(22.9)!
+        precondition(paused.spent == 14 && paused.adjusted && paused.advice == "Pause today")
+        precondition(paused.pausedBalance == "−" + budgetPercent(0.02))
+        BudgetDiagnostics.record(paused, visible: true, defaults: defaults)
+        let pausedReport = try JSONSerialization.jsonObject(with: defaults.data(forKey: BudgetDiagnostics.key)!) as! [String: Any]
+        precondition(pausedReport["pausedBalance"] as? String == paused.pausedBalance)
+        precondition(pausedReport["markerVisible"] as? Bool == false && pausedReport["hatched"] as? Bool == false)
+        history.clear()
+        history.settings.percent = 13
+        record(0, 35)
+        record(18, 48)
+        let exact = read(18)!
+        precondition(exact.pausedBalance == budgetPercent(0) && exact.advice == "Pause today")
+        for size in MenuBarTextSize.allCases {
+            let normal = freshDay.statusImage(beside: nil, textSize: size)
+            precondition(paused.statusImage(beside: nil, textSize: size).size == normal.size)
+            precondition(exact.statusImage(beside: nil, textSize: size).size == normal.size)
+        }
         // Both halves keep their width when the reserve starts filling.
         history.clear()
         record(0, 32)
@@ -579,6 +606,7 @@ enum DailyBudgetChecks {
             let day = read(hour)!
             let label = [11: "2%", 15: "1% spare", 16: "Pause today", 17: "Pause today"][spent]!
             precondition(day.statusCaption.string == label && label == day.advice)
+            precondition(day.pausedBalance == (spent >= 16 ? "−" + budgetPercent(Double(spent - 13)) : nil))
             precondition(abs(day.planMarker! - (1 - hour / 24)) < 1e-9)
             precondition(day.meterFraction == max(0, 13 - Double(spent)) / 13)
             precondition(day.statusWidth == 54 && !day.adjusted && day.planWidth == 1)
@@ -891,6 +919,7 @@ enum DailyBudgetChecks {
         record(18.8, 100, reset: 168.5)
         let empty = history.budget(at: time(18.8), calendar: calendar, plan: resetPlan)!
         precondition(empty.resetForecast == .exhausted && empty.advice == "0%" && empty.forecastRow == nil)
+        precondition(empty.pausedBalance == nil)
 
         for speed in [2.0, saved.target!] {
             history.clear()
