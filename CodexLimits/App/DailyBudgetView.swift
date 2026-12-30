@@ -49,6 +49,7 @@ extension DailyBudget {
         if remaining == 0 && overrun == 0 { return (String(localized: "Pause today"), "pause.circle") }
         switch signal {
         case .measuring: return (String(localized: "Measuring"), "clock")
+        case .reduced: return (String(format: String(localized: "Reduced by %@"), budgetPercent(reduction)), "arrow.down.circle")
         case .speedUp: return (String(localized: "Speed up"), "arrow.up")
         case .belowPlan: return (String(localized: "Spent less"), "checkmark")
         case .onTrack, .starting: return (String(localized: "On track"), "checkmark")
@@ -141,7 +142,6 @@ extension DailyBudget {
     }
 
     // All three regions and the plan marker share the preferred budget scale.
-    var adjusted: Bool { globalPlan == nil && (allowance * 100).rounded() < (preferred * 100).rounded() }
     var planWidth: CGFloat { adjusted ? allowance / preferred : 1 }
     var meterFraction: CGFloat { allowance > 0 ? remaining / allowance * planWidth : 0 }
 
@@ -149,7 +149,7 @@ extension DailyBudget {
     var planMarker: CGFloat? {
         guard globalPlan == nil else { return nil }
         switch signal {
-        case .starting, .onTrack, .belowPlan, .measuring, .speedUp: return nil
+        case .starting, .onTrack, .belowPlan, .reduced, .measuring, .speedUp: return nil
         case .abovePlan, .highRisk, .slowDown, .exhausted:
             return (1 - planFraction) * planWidth
         }
@@ -164,7 +164,7 @@ extension DailyBudget {
         case .measuring: return .secondaryLabelColor
         case .exhausted, .slowDown, .speedUp: (darkHex, lightHex) = (0xFF635E, 0xC5252B)
         case .highRisk: (darkHex, lightHex) = (0xFF962E, 0xAD4900)
-        case .abovePlan: (darkHex, lightHex) = (0xFFF532, text ? 0x6D5700 : 0xF3CA00)
+        case .reduced, .abovePlan: (darkHex, lightHex) = (0xFFF532, text ? 0x6D5700 : 0xF3CA00)
         }
         return NSColor(name: nil) { appearance in
             let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
@@ -178,7 +178,7 @@ extension DailyBudget {
 
     // This is part of the daily balance. Never count a possible future reset.
     var availableNow: Double? {
-        guard !partial, !spendingReserve, globalPlan != nil || signal == .belowPlan || signal == .starting else { return nil }
+        guard !partial, !spendingReserve, globalPlan != nil || paceSignal == .belowPlan || paceSignal == .starting else { return nil }
         let amount = (min(planDelta, paceRemaining) * 10).rounded(.down) / 10
         return amount >= 0.1 ? amount : nil
     }
@@ -208,10 +208,17 @@ extension DailyBudget {
     }
 
     var statusCaption: NSAttributedString {
-        NSAttributedString(string: advice, attributes: [
-            .font: NSFont.monospacedDigitSystemFont(ofSize: 7, weight: .semibold),
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 7, weight: .semibold)
+        let caption = NSMutableAttributedString(string: advice, attributes: [
+            .font: font,
             .foregroundColor: planColor(text: true)
         ])
+        if adjusted && pausedBalance == nil {
+            caption.append(NSAttributedString(string: " (−" + budgetPercent(reduction) + ")", attributes: [
+                .font: font, .foregroundColor: NSColor.systemRed
+            ]))
+        }
+        return caption
     }
 
     var statusWidth: CGFloat { max(54, ceil(statusCaption.size().width)) }
@@ -642,6 +649,16 @@ extension DailyUsage {
         return (partial ? "≥" : "") + budgetPercent(amount)
     }
 
+    // Compact labels use tenths, keeping hundredths for very small segments.
+    var overBudgetLabels: (within: String, excess: String)? {
+        guard let overBudget, let plan, let activeAmount else { return nil }
+        let precise = min(plan, overBudget) < 0.1 || activeAmount != activeAmount.rounded()
+        let within = precise ? (plan * 100).rounded() / 100 : (plan * 10).rounded() / 10
+        let excess = precise ? overBudget : activeAmount - within
+        let sign = partial && split == nil ? "≥" : "+"
+        return (budgetPercent(within), sign + budgetPercent(excess))
+    }
+
     var beforeResetLabel: String? {
         split.map { (partial ? "≥" : "") + budgetPercent($0.before) }
     }
@@ -657,7 +674,17 @@ extension DailyUsage {
     }
 
     var historyHelp: String {
-        [openingHelp, usageHelp].filter { !$0.isEmpty }.joined(separator: "\n")
+        var lines = [openingHelp, usageHelp]
+        if let overBudget, let plan {
+            if split != nil {
+                lines.append(String(localized: "Plan") + "  " + budgetPercent(plan))
+            } else if let historyLabel {
+                lines.append(String(localized: "Total") + "  " + historyLabel)
+            }
+            let bound = partial && split == nil ? "≥" : ""
+            lines.append(String(localized: "Over budget") + "  " + bound + budgetPercent(overBudget))
+        }
+        return lines.filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     private var usageHelp: String {
@@ -680,7 +707,7 @@ private struct UsageHistoryChart: View {
     let openHistory: (() -> Void)?
 
     private func bar(_ amount: Double, label: String, color: Color, scale: Double) -> some View {
-        VStack(spacing: 2) {
+        VStack(spacing: 1) {
             Text(label).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.65)
             RoundedRectangle(cornerRadius: 3)
                 .fill(color)
@@ -689,11 +716,15 @@ private struct UsageHistoryChart: View {
     }
 
     var body: some View {
-        let columnHeight: CGFloat = days.contains { $0.split != nil } ? 88 : 68
+        let hasSplit = days.contains { $0.split != nil }
+        let columnHeight: CGFloat = hasSplit || days.contains { $0.overBudget != nil } ? 88 : 68
         let peak = max(1, days.compactMap(\.amount).max() ?? 0)
-        // Reserve space for both split labels without changing the menu height.
-        let splitPeak = days.filter { $0.split != nil }.compactMap(\.amount).max() ?? 0
-        let scale = splitPeak > 0 ? min(36 / peak, 26 / splitPeak) : 24 / peak
+        // Each additional segment needs a label. All columns share the same scale.
+        let scale = days.reduce(36 / peak) { scale, day in
+            guard let amount = day.amount, amount > 0 else { return scale }
+            let extra = (day.split == nil ? 0 : 1) + (day.overBudget == nil ? 0 : 1)
+            return min(scale, (columnHeight - 44 - Double(extra * 14)) / amount)
+        }
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 5) {
                 Image(systemName: "chart.bar.fill").foregroundStyle(.secondary).accessibilityHidden(true)
@@ -719,9 +750,16 @@ private struct UsageHistoryChart: View {
             HStack(alignment: .bottom, spacing: 0) {
                 ForEach(days) { day in
                     let today = day.date == days.last?.date
-                    VStack(spacing: 3) {
-                        if let amount = day.amount, let label = day.historyLabel {
-                            bar(day.split?.after ?? amount, label: label, color: day.historyColor, scale: scale)
+                    VStack(spacing: 2) {
+                        if let amount = day.activeAmount, let label = day.historyLabel {
+                            if let excess = day.overBudget, let plan = day.plan, let labels = day.overBudgetLabels {
+                                bar(excess, label: labels.excess, color: .red, scale: scale).foregroundStyle(.red)
+                                if plan > 0 {
+                                    bar(plan, label: labels.within, color: .green, scale: scale).foregroundStyle(.green)
+                                }
+                            } else {
+                                bar(amount, label: label, color: day.historyColor, scale: scale)
+                            }
                             if let split = day.split, let before = day.beforeResetLabel {
                                 bar(split.before, label: before, color: .secondary.opacity(0.55), scale: scale)
                             }
@@ -753,7 +791,7 @@ private struct UsageHistoryChart: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel(day.split != nil ? day.historyHelp :
                         day.date.formatted(.dateTime.month().day()) + ", " +
-                        (day.historyLabel ?? String(localized: "No data")) + " " + day.openingHelp)
+                        (day.historyLabel ?? String(localized: "No data")) + " " + day.historyHelp)
                 }
             }
             .font(.system(size: 10))
@@ -780,9 +818,7 @@ private func signedPoints(_ amount: Double) -> String {
 
 extension WeeklyOutlook {
     func preferenceChange(from percent: Int) -> (label: String, color: Color, help: String)? {
-        // The balance already excludes today's spending. Include the fractional reset day.
-        guard futureWeight >= 1 else { return nil }
-        let daily = (available / futureWeight * 100).rounded() / 100
+        guard let daily = dailyIfStopped else { return nil }
         let difference = daily - Double(percent)
         guard difference != 0 else { return nil }
         let sign = difference > 0 ? "+" : "−"
@@ -854,11 +890,11 @@ struct BudgetDetails: View {
             HStack(spacing: 5) {
                 Text("Preferred daily budget")
                 Spacer()
-                if let change = budget.weekly?.preferenceChange(from: percent) {
-                    Text(change.label)
+                if budget.adjusted {
+                    Text("(−" + budgetPercent(budget.reduction) + ")")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(change.color)
-                        .help(Text(change.help))
+                        .foregroundStyle(.red)
+                        .help(Text(String(format: String(localized: "Today’s plan is %@ based on the weekly balance until reset."), budgetPercent(budget.allowance))))
                 }
                 Text(budgetPercent(Double(percent))).fontWeight(.semibold)
             }
@@ -957,7 +993,15 @@ private struct BudgetPreview: View {
                 }
             }.buttonStyle(.link).font(.caption)
             VStack(alignment: .leading, spacing: 2) {
-                if projection.borrowed >= 0.005 {
+                if extra == 0, week.dailyIfStopped != nil {
+                    HStack {
+                        Text("If you stop now")
+                        Spacer()
+                        if let change = week.preferenceChange(from: Int(budget.preferred)) {
+                            Text(change.label).foregroundStyle(change.color).help(Text(change.help))
+                        }
+                    }
+                } else if projection.borrowed >= 0.005 {
                     let points = projection.borrowed.formatted(.number.precision(.fractionLength(0...2)))
                     Text(String(format: String(localized: "%@ pp borrowed"), points))
                 } else if projection.spare >= 0.005 {
@@ -974,7 +1018,8 @@ private struct BudgetPreview: View {
                     } else {
                         Text("Daily from tomorrow")
                         Spacer()
-                        Text("≈ " + budgetPercent(projection.perDay)).fontWeight(.semibold)
+                        let daily = extra == 0 ? week.dailyIfStopped ?? projection.perDay : projection.perDay
+                        Text("≈ " + budgetPercent(daily)).fontWeight(.semibold)
                     }
                 }
             }.font(.caption)

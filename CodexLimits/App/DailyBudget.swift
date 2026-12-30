@@ -33,10 +33,21 @@ struct DailyUsage: Codable, Identifiable {
 
     enum Status { case under, met, over, unknown }
 
+    var activeAmount: Double? { split?.after ?? amount }
+
+    // Compare only the current cycle at display precision. Old archives may lack a plan.
+    private var difference: Double? {
+        guard let activeAmount, let plan else { return nil }
+        return ((activeAmount * 100).rounded() - (plan * 100).rounded()) / 100
+    }
+
+    var overBudget: Double? {
+        guard let difference, difference > 0 else { return nil }
+        return difference
+    }
+
     var status: Status {
-        guard let amount, let plan else { return .unknown }
-        // Compare at the precision shown in the menu.
-        let difference = ((split?.after ?? amount) * 100).rounded() - (plan * 100).rounded()
+        guard let difference else { return .unknown }
         if difference > 0 { return .over }
         if partial && split == nil { return .unknown }
         return difference == 0 ? .met : .under
@@ -386,6 +397,11 @@ struct DailyBudget {
     var allowance: Double { globalPlan?.opening ?? weekly?.dailyPlan ?? preferred }
     var remaining: Double { max(0, allowance - spent) }
     var overrun: Double { max(0, spent - allowance) }
+    var reduction: Double {
+        guard globalPlan == nil else { return 0 }
+        return max(0, preferred - (allowance * 100).rounded() / 100)
+    }
+    var adjusted: Bool { reduction > 0 }
 
     // Keep the plan anchored at zero and make space below it for actual overspending.
     var chartScale: Double {
@@ -470,12 +486,12 @@ struct DailyBudget {
     }
 
     enum BudgetSignal: String {
-        case belowPlan, onTrack, starting, abovePlan, highRisk, slowDown, exhausted, speedUp, measuring
+        case belowPlan, onTrack, starting, reduced, abovePlan, highRisk, slowDown, exhausted, speedUp, measuring
 
         var color: String {
             switch self {
             case .belowPlan, .onTrack, .starting: return "green"
-            case .abovePlan: return "yellow"
+            case .reduced, .abovePlan: return "yellow"
             case .highRisk: return "orange"
             case .slowDown, .speedUp, .exhausted: return "red"
             case .measuring: return "neutral"
@@ -484,6 +500,12 @@ struct DailyBudget {
     }
 
     var signal: BudgetSignal {
+        let pace = paceSignal
+        if adjusted && (pace == .starting || pace == .onTrack || pace == .belowPlan) { return .reduced }
+        return pace
+    }
+
+    var paceSignal: BudgetSignal {
         if let resetForecast {
             switch resetForecast {
             case .measuring: return .measuring
@@ -532,6 +554,11 @@ struct WeeklyOutlook {
     let futureWeight: Double
     private let preferred: Double
     let days: [Allocation]
+
+    var dailyIfStopped: Double? {
+        guard futureWeight >= 1 else { return nil }
+        return (available / futureWeight * 100).rounded() / 100
+    }
 
     // This is a simulation only. It never changes the saved preference, the
     // daily history or the allocations displayed above the what-if slider.

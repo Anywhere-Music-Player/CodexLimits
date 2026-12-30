@@ -1030,7 +1030,12 @@ struct MonthlyUsageView: View {
                                                 if let split = day.split {
                                                     Color.secondary.opacity(0.55).frame(width: box.size.width * split.before / peak)
                                                 }
-                                                day.historyColor.frame(width: box.size.width * (day.split?.after ?? amount) / peak)
+                                                if let excess = day.overBudget, let plan = day.plan {
+                                                    Color.green.frame(width: box.size.width * plan / peak)
+                                                    Color.red.frame(width: box.size.width * excess / peak)
+                                                } else {
+                                                    day.historyColor.frame(width: box.size.width * (day.split?.after ?? amount) / peak)
+                                                }
                                             }
                                             .clipShape(Capsule())
                                         }

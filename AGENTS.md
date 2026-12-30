@@ -31,3 +31,7 @@ CodexLimits is a macOS menu bar app and WidgetKit extension that display ChatGPT
 3. The app stores `usage_snapshot.json` in the App Group container.
 4. The menu bar reads the live app state.
 5. The widget reads the shared snapshot and schedules its next timeline refresh.
+
+## 📊 Budget changes
+
+Read [Budget behavior](Docs/Budget.md) before changing usage history, daily or global plans, resets, forecasts or their presentation. Keep its examples and change log in sync with the implementation. Turn each new boundary case into a check in `Tests/DailyBudgetChecks.swift` or the relevant reset suite. Run `Scripts/check-presentation.sh` and distinguish sample checks from live diagnostics.

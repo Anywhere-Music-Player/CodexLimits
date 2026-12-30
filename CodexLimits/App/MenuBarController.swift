@@ -526,6 +526,7 @@ enum BudgetDiagnostics {
             "measuredAt": iso.string(from: budget.points.last!.date),
             "available": budget.advice, "usage": budget.usageLabel, "spent": budget.spent,
             "dailyPlan": budget.allowance, "preferred": budget.preferred,
+            "dailyReduction": budget.reduction,
             "guidance": budget.guidance, "signal": budget.signal.rawValue,
             "markerVisible": budget.pausedBalance == nil && budget.planMarker != nil,
             "hatched": budget.pausedBalance == nil && budget.adjusted,
@@ -536,6 +537,7 @@ enum BudgetDiagnostics {
                 row["spent"] = day.amount
                 row["openingRemaining"] = day.openingRemaining
                 row["plan"] = day.plan
+                row["overBudget"] = day.overBudget
                 if let split = day.split {
                     row["reset"] = iso.string(from: split.reset)
                     row["beforeReset"] = split.before

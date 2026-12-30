@@ -45,6 +45,8 @@ The menu bar shows the balance without adding the savings to it. The left exampl
 
 Expand **Budget details** to see daily allocations, your weekly reserve and **What if I use more today?** Move the slider to preview how much you would borrow from later days. The preview leaves your settings and usage history untouched. The menu remembers whether you left the section open.
 
+After midnight, **13.49% (−0.51%)** means 13.49% is available from a preferred 14%. The reduction is already included. Yellow **Reduced by** means the weekly balance requires a smaller plan, even before today's first charge. **Stop now** previews tomorrow if you leave the entire remaining allowance unused.
+
 <sub>26.12.7 · Examples use sample data. The app renders the charts, meters and settings. The surrounding menu layout and command rows are simulated. Times follow the local clock.</sub>
 
 ## 🚦 When should I slow down?
@@ -76,7 +78,7 @@ If tracking starts late, **Since** shows when it began. The symbols ≤ and ≥ 
 
 A full refill restarts the daily budget and pace calculation. **Used since reset** counts only spending from the new cycle. **Daily usage** keeps the full calendar day, with separate bars for spending before and after the reset. For example, 2% before a refill and 14% after it give a daily total of 16%.
 
-The top row shows the weekly balance at midnight or immediately after a reset. Green means spending stayed below the day's plan, yellow means it matched, and red means it went over. Gray marks the earlier portion of a reset day or insufficient data. A dash means no reading. Hover over a bar for details.
+The top row shows the weekly balance at midnight or immediately after a reset. Green shows usage within the plan, yellow marks an exact match and red shows only the excess. Gray marks the earlier portion of a reset day or insufficient data. A dash means no reading. Hover for the precise breakdown behind the rounded labels.
 
 Choose **30 days** beside **Daily usage**, or open **Settings → Daily usage**. The local history shows each day's opening balance, spending, plan and reset time. Average and peak use complete days only, excluding today.
 
@@ -270,6 +272,8 @@ Once signing works, run [`Scripts/install-local.sh`](Scripts/install-local.sh) f
 - **Public reports.** [PublicResets.swift](CodexLimits/App/PublicResets.swift) checks the [Codex Resets status feed](https://codex-resets.com/api/v1/status) alongside usage refreshes without sending account data. Opening the submenu loads [recent reports](https://codex-resets.com/api/v1/resets?limit=10&order=desc) on demand and caches them in memory.
 
 ## 🛠️ Development
+
+See [Budget behavior and regression cases](Docs/Budget.md) for the formulas, reset boundaries and change log.
 
 The app lives in [CodexLimits](CodexLimits/), shared models and storage in [CodexLimitsShared](CodexLimitsShared/), and the WidgetKit extension in [CodexLimitsWidget](CodexLimitsWidget/).
 

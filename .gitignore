@@ -49,5 +49,6 @@ fastlane/test_output
 *.tmp
 *~
 handoff.md
-docs/
+docs/*
+!Docs/Budget.md
 CodexLimits.app
