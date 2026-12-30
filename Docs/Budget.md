@@ -39,7 +39,9 @@ Use this reference when changing the menu, history, diagnostics or reset logic. 
 
 ## 📈 Forecast until reset
 
-**Budget details** uses the existing `CodexLimits.budgetDetailsExpanded` preference, open by default. Show a 290 pt panel to the right of the 306 pt summary. The summary sets the height. Allow scrolling within the panel for longer schedules. Recreate the native menu after a toggle because AppKit retains its previous maximum width.
+**Budget details** uses the existing `CodexLimits.budgetDetailsExpanded` preference, open by default. Show a 290 pt panel to the right of the 306 pt summary. Both columns share up to 600 pt of height, including the disclosure button on the left. Match plot boundaries and time and date rows across the columns. Line up the spending difference with the depletion forecast, target pace with current pace, and usage history with the daily plan.
+
+**What if I use more today?** opens below the columns, above the native reset commands. Start collapsed. Store only the disclosure state in `CodexLimits.budgetPreviewExpanded`, independently of Budget details. In wide menus place the slider beside its results. In narrow menus stack them. Hide this control during global plans, when the weekly balance is empty or unknown, or when there is no future allocation. Reserve room for the footer, system commands and extra reset rows before sizing the charts. Allow scrolling inside the details panel if needed. Recreate the native menu after a toggle because AppKit retains its previous maximum width.
 
 Use [BudgetForecast](../CodexLimits/App/BudgetForecast.swift) only with a valid weekly window in daily mode. Start both projections at R. Spend `max(0, P - S)` evenly over today's remaining interval for the preferred path, then P times each future day's weight. Interpolate within the first interval that reaches zero. The adjusted path uses today's allocation followed by the unrounded future rate. Do not project from the last hour's pace or deduct previous overspending again.
 
@@ -64,7 +66,8 @@ Run `bash Scripts/check-presentation.sh`. The [daily checks](../Tests/DailyBudge
 
 | Change | Behavior to preserve |
 | --- | --- |
-| 31 Dec 2026 | Open the saved details panel on the right. Compare the preferred and adjusted paths and label the last partial day. |
+| 31 Dec 2026 | Align the charts, pace rows and schedules. Test both independent disclosures in wide and narrow menus, including short screens. |
+| 860f7dc | Open the saved details panel on the right. Compare the preferred and adjusted paths and label the last partial day. |
 | 58b4dda | Expose reduced plans after midnight, isolate Stop now and split historical overspending. |
 | ba6989d | Show the signed overrun above Pause today, keeping usable reserve separate. |
 | 8a35e25, 8cfd6fd | Separate a hypothetical future rate from savings against the dashed line. The 31 Dec change moves the forecast into the preview. |

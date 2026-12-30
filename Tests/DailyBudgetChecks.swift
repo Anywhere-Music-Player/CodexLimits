@@ -105,6 +105,29 @@ enum DailyBudgetChecks {
         let restoredMenu = makeMenu()
         let reopened = restoredMenu.items[0].view as! BudgetDisclosureView
         precondition(toggles == 2 && reopened.expanded && restoredMenu.size == fullSize)
+        precondition(!reopened.previewExpanded)
+        reopened.previewButton.performClick(nil)
+        let withPreview = makeMenu()
+        let openedPreview = withPreview.items[0].view as! BudgetDisclosureView
+        openedPreview.layoutSubtreeIfNeeded()
+        precondition(openedPreview.expanded && openedPreview.previewExpanded)
+        precondition(withPreview.size.width == fullSize.width && withPreview.size.height > fullSize.height)
+        precondition(openedPreview.previewButton.frame.minY == openedPreview.content.frame.maxY)
+        openedPreview.button.performClick(nil)
+        let narrow = makeMenu()
+        let narrowPreview = narrow.items[0].view as! BudgetDisclosureView
+        narrowPreview.layoutSubtreeIfNeeded()
+        if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
+            let rep = narrowPreview.bitmapImageRepForCachingDisplay(in: narrowPreview.bounds)!
+            narrowPreview.cacheDisplay(in: narrowPreview.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])!
+                .write(to: URL(fileURLWithPath: output).appendingPathComponent("narrow-preview.png"))
+        }
+        precondition(!narrowPreview.expanded && narrowPreview.previewExpanded && narrow.size.width == compactSize.width)
+        narrowPreview.previewButton.performClick(nil)
+        precondition(makeMenu().size == compactSize)
+        narrowPreview.button.performClick(nil)
+        precondition(makeMenu().size == fullSize)
         print("Budget details menu: \(compactSize) to \(fullSize)")
         let spare = BudgetForecast(budget: budget)!
         precondition(spare.runsOut == nil && spare.preferred.last?.remaining == spare.balance)
@@ -599,7 +622,7 @@ enum DailyBudgetChecks {
         let preview = GlobalBudgetPlan(id: "midnight", deadline: time(29), budget: rollover)!
         let temporary = history.budget(at: time(24.03), calendar: calendar, plan: preview)!
         precondition(!temporary.adjusted && temporary.signal != .reduced && temporary.statusCaption.string == "83%")
-        precondition(BudgetForecast(budget: temporary) == nil)
+        precondition(BudgetForecast(budget: temporary) == nil && temporary.previewWeek == nil)
         let forecast = BudgetForecast(budget: rollover)!
         precondition(forecast.recorded.first?.remaining == 100 && forecast.recorded.last?.remaining == 83)
         precondition(abs(forecast.balance + 3.12560185) < 0.00001)
@@ -607,13 +630,27 @@ enum DailyBudgetChecks {
         precondition(forecast.early == "5h 21m" && forecast.planned.last?.date == time(resetHour + 168))
         precondition(forecast.planned.last!.remaining < 0.00001 && rollover.weekly?.days.last?.amount == 2.05)
         // Render both columns from the same fixture, independent of live settings.
-        let details = NSHostingView(rootView: BudgetDetails(budget: rollover))
-        let panel = BudgetDisclosureView(summary: NSHostingView(rootView: DailyBudgetView(budget: rollover)),
-                                         content: details, defaults: defaults)
-        panel.layoutSubtreeIfNeeded()
-        let naturalHeight = details.fittingSize.height
-        precondition(naturalHeight <= panel.content.frame.height, "Panel \(naturalHeight), space \(panel.content.frame.height)")
-        if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
+        func checkColumns(_ budget: DailyBudget, _ layout: BudgetMenuLayout, name: String) throws {
+            let summary = NSHostingView(rootView: DailyBudgetView(budget: budget, openHistory: {}, layout: layout))
+            let details = NSHostingView(rootView: BudgetDetails(budget: budget, layout: layout))
+            summary.sizingOptions = []
+            details.sizingOptions = []
+            let preview = budget.previewWeek.map { NSHostingView(rootView: BudgetPreview(budget: budget, week: $0)) }
+            preview?.sizingOptions = []
+            let panel = BudgetDisclosureView(summary: summary, content: details, preview: preview, defaults: defaults, layout: layout)
+            panel.layoutSubtreeIfNeeded()
+            let footer = preview == nil ? 0 : BudgetDisclosureView.footerHeight(in: defaults)
+            precondition(panel.frame.size == NSSize(width: 596, height: layout.height + footer))
+            if let preview {
+                precondition(preview.isHidden != panel.previewExpanded)
+                if panel.previewExpanded {
+                    precondition(preview.frame.minY == panel.previewButton.frame.maxY && preview.frame.maxY == panel.bounds.maxY)
+                }
+            }
+            precondition(summary.frame.minY == details.frame.minY && summary.frame.maxY == panel.button.frame.minY)
+            precondition(panel.button.frame.maxY == details.frame.maxY && details.frame.maxY == layout.height)
+            precondition(summary.fittingSize.height <= summary.bounds.height)
+            guard let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] else { return }
             let background = NSBox(frame: panel.bounds)
             background.boxType = .custom
             background.borderWidth = 0
@@ -625,8 +662,27 @@ enum DailyBudgetChecks {
             let rep = background.bitmapImageRepForCachingDisplay(in: background.bounds)!
             background.cacheDisplay(in: background.bounds, to: rep)
             try rep.representation(using: .png, properties: [:])!
-                .write(to: URL(fileURLWithPath: output).appendingPathComponent("rollover.png"))
+                .write(to: URL(fileURLWithPath: output).appendingPathComponent(name + ".png"))
         }
+        let tallLayout = BudgetMenuLayout(visibleHeight: 1000)
+        let small = BudgetMenuLayout(visibleHeight: 682, extraRows: 2)
+        precondition(tallLayout.height == 600 && small.height == 440)
+        precondition(BudgetMenuLayout(visibleHeight: 750).height == 560)
+        try checkColumns(rollover, tallLayout, name: "rollover")
+        let footerMenu = makeMenu()
+        let footerView = footerMenu.items[0].view as! BudgetDisclosureView
+        footerView.previewButton.performClick(nil)
+        let footer = BudgetDisclosureView.footerHeight(in: defaults)
+        precondition(footer > 30)
+        let adaptive = BudgetMenuLayout(visibleHeight: 800).reserving(footer)
+        precondition(adaptive.height + footer + 190 == 800)
+        try checkColumns(rollover, tallLayout, name: "preview-open")
+        try checkColumns(rollover, small, name: "short-screen")
+        try checkColumns(paused, small, name: "short-eight")
+        footerView.previewButton.performClick(nil)
+        try checkColumns(paused, tallLayout, name: "eight-days")
+        try checkColumns(temporary, small, name: "global-short")
+        try checkColumns(budget, tallLayout, name: "reserve-tall")
         record(25, 18, reset: resetHour + 168)
         precondition(read(25)!.advice == budgetPercent(12.49) && read(25)!.reduction == rollover.reduction)
         history.settings.percent = 13
@@ -718,12 +774,13 @@ enum DailyBudgetChecks {
         history.clear()
         record(0, 40, reset: 18)
         record(9, 46.5, reset: 18)
+        precondition(read(9)!.previewWeek == nil)
         precondition(read(9)!.planEndX == 0.75 && read(9)!.planStatus == .onTrack)
         precondition(read(9)!.dailySavingsRow?.value == budgetPercent(0))
         precondition(read(9)!.planMarker == nil)
         history.clear()
         record(0, 100, reset: 48)
-        precondition(BudgetForecast(budget: read(0)!)?.runsOut == time(0))
+        precondition(BudgetForecast(budget: read(0)!)?.runsOut == time(0) && read(0)!.previewWeek == nil)
         precondition(read(0)!.planStatus == .exhausted && read(0)!.chartPoints()[0].y.isFinite)
         history.clear()
         record(0, 20, reset: 200)

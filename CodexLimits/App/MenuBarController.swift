@@ -82,8 +82,17 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func populateMenu(_ menu: NSMenu) {
         menu.removeAllItems()
+        let credits = MenuBarPresentation.resetCreditsSection(
+            resetCredits: state.snapshot?.resetCredits,
+            usageStatus: state.usageStatus,
+            date: Date(),
+            showExpiryWarnings: state.resetExpiry.isEnabled
+        )
         if let daily = state.dailyBudget {
-            let budget = DailyBudgetMenu(state: state, initial: daily)
+            let screen = statusItem.button?.window?.screen ?? NSScreen.main
+            let layout = BudgetMenuLayout(visibleHeight: screen?.visibleFrame.height ?? .infinity,
+                                          extraRows: max(0, credits.count - 2))
+            let budget = DailyBudgetMenu(state: state, initial: daily, layout: layout)
             menu.addItem(budget.menuItem { [weak self, weak menu] in
                 // AppKit caches the widest item during tracking. Reopen a fresh
                 // menu at the same status button so it can shrink as well as grow.
@@ -97,12 +106,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             })
             menu.addItem(.separator())
         }
-        MenuBarPresentation.resetCreditsSection(
-            resetCredits: state.snapshot?.resetCredits,
-            usageStatus: state.usageStatus,
-            date: Date(),
-            showExpiryWarnings: state.resetExpiry.isEnabled
-        ).forEach { menu.addItem($0) }
+        credits.forEach { menu.addItem($0) }
         menu.addItem(publicResetMenu.historyItem)
         menu.addItem(.separator())
         commands.forEach { menu.addItem($0) }
@@ -558,6 +562,8 @@ enum BudgetDiagnostics {
             }
         ]
         report["detailsExpanded"] = BudgetDisclosureView.isExpanded(in: defaults)
+        report["previewAvailable"] = budget.previewWeek != nil
+        report["previewExpanded"] = budget.previewWeek != nil && BudgetDisclosureView.isPreviewExpanded(in: defaults)
         if let forecast = BudgetForecast(budget: budget) {
             report["weeklyForecastBalance"] = forecast.balance
             report["preferredRunsOut"] = forecast.runsOut.map(iso.string)

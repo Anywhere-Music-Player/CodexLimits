@@ -76,6 +76,7 @@ struct BudgetForecastView: View {
     let forecast: BudgetForecast
     let budget: DailyBudget
     let week: WeeklyOutlook
+    let layout: BudgetMenuLayout
 
     private var deficit: Bool { forecast.balance < 0 }
     private var goal: String { budgetPercent(budget.preferred) + "/day" }
@@ -97,13 +98,13 @@ struct BudgetForecastView: View {
     }
 
     var body: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: layout.gap) {
             HStack {
-                Text("Forecast until reset").fontWeight(.semibold)
+                Text("Forecast until reset").font(.system(size: 13, weight: .semibold))
                 Spacer()
                 Text(week.reset, format: .dateTime.day().month(.abbreviated).hour().minute())
                     .font(.caption).foregroundStyle(.secondary)
-            }
+            }.frame(height: 23)
             HStack {
                 Text(String(format: String(localized: "%@ at %@"),
                             deficit ? String(localized: "Shortfall") : String(localized: "Weekly reserve"), goal))
@@ -112,47 +113,69 @@ struct BudgetForecastView: View {
                 let magnitude = abs(forecast.balance)
                 Text(sign + (magnitude > 0 && magnitude < 0.005 ? "<" + budgetPercent(0.01) : budgetPercent(magnitude)))
                     .font(.system(size: 15, weight: .bold)).foregroundStyle(deficit ? Color.red : .green)
-            }
-            HStack {
+            }.frame(height: 18)
+            HStack(spacing: 2) {
                 key(String(localized: "Recorded"), .blue)
-                Spacer()
+                Spacer(minLength: 2)
                 if week.available > 0 {
                     if deficit {
                         key(goal, .red, dashed: true)
-                        Spacer()
+                        Spacer(minLength: 2)
                     }
                     key(deficit ? plan : goal, .green)
                 }
-            }.font(.system(size: 10)).foregroundStyle(.secondary)
+            }.font(.system(size: 10)).foregroundStyle(.secondary).frame(height: 13)
             chart
-            if week.available == 0 {
-                Text("Weekly balance exhausted").fontWeight(.semibold).foregroundStyle(.red)
-            } else if deficit, let early = forecast.early, let end = forecast.runsOut {
-                HStack {
-                    Text(String(format: String(localized: "Runs out %@ early"), early))
-                    Spacer()
-                    Text(end, format: .dateTime.day().month(.abbreviated).hour().minute())
-                }
-                .fontWeight(.semibold).foregroundStyle(.red)
-                .padding(.horizontal, 6).padding(.vertical, 4)
-                .background(Color.red.opacity(0.09), in: RoundedRectangle(cornerRadius: 6))
-                .accessibilityElement(children: .combine)
+            let start = forecast.recorded.first?.date ?? budget.now
+            BudgetChartAxis(start: start, middle: start.addingTimeInterval(week.reset.timeIntervalSince(start) / 2),
+                            end: week.reset)
+                .padding(.leading, 23)
+            if budget.dailySavingsRow != nil || week.available == 0 {
+                outcome.frame(height: 16)
             }
+            HStack {
+                Text("Current pace")
+                Spacer()
+                Text(budget.pace.map(rate) ?? "…").fontWeight(.semibold)
+            }.font(.system(size: 13)).frame(height: 16)
         }
         .font(.system(size: 12)).lineLimit(1).minimumScaleFactor(0.8)
+    }
+
+    @ViewBuilder
+    private var outcome: some View {
+        if week.available == 0 {
+            Text("Weekly balance exhausted").fontWeight(.semibold).foregroundStyle(.red)
+        } else if deficit, let early = forecast.early, let end = forecast.runsOut {
+            HStack {
+                Text(String(format: String(localized: "Runs out %@ early"), early))
+                Spacer()
+                Text(end, format: .dateTime.day().month(.abbreviated).hour().minute())
+            }
+            .fontWeight(.semibold).foregroundStyle(.red)
+            .padding(.horizontal, 6)
+            .background { RoundedRectangle(cornerRadius: 6).fill(Color.red.opacity(0.09)).padding(.vertical, -3) }
+            .accessibilityElement(children: .combine)
+        } else {
+            HStack {
+                Text("Lasts until")
+                Spacer()
+                Text(week.reset, format: .dateTime.day().month(.abbreviated).hour().minute())
+            }.fontWeight(.semibold).foregroundStyle(.green)
+        }
     }
 
     private var chart: some View {
         Canvas { context, size in
             guard let first = forecast.recorded.first, let current = forecast.recorded.last else { return }
-            let rect = CGRect(x: 28, y: 8, width: size.width - 33, height: size.height - 25)
+            let rect = CGRect(x: 28, y: layout.plotTop, width: size.width - 33, height: size.height - layout.plotTop - 5)
             let duration = max(1, forecast.reset.timeIntervalSince(first.date))
             func point(_ value: BudgetForecast.Point) -> CGPoint {
                 CGPoint(x: rect.minX + rect.width * value.date.timeIntervalSince(first.date) / duration,
                         y: rect.maxY - rect.height * value.remaining / 100)
             }
-            func label(_ text: String, x: CGFloat, y: CGFloat, anchor: UnitPoint, color: Color = .secondary) {
-                context.draw(Text(text).font(.system(size: 9, weight: .medium)).foregroundColor(color),
+            func label(_ text: String, x: CGFloat, y: CGFloat, anchor: UnitPoint) {
+                context.draw(Text(text).font(.system(size: 9, weight: .medium)).foregroundColor(.secondary),
                              at: CGPoint(x: x, y: y), anchor: anchor)
             }
             for value in [0.0, 50, 100] {
@@ -179,21 +202,19 @@ struct BudgetForecastView: View {
             }
             draw(forecast.recorded, color: .blue)
             let now = point(current)
-            let left = now.x > rect.maxX - 55
-            label(budgetPercent(current.remaining), x: now.x + (left ? -5 : 5),
-                  y: now.y + (now.y < 17 ? 10 : -9), anchor: left ? .trailing : .leading, color: .blue)
-            let format = Date.FormatStyle.dateTime.day().month(.abbreviated)
-            let singleDay = Calendar.current.isDate(first.date, inSameDayAs: forecast.reset)
-            func tick(_ date: Date) -> String {
-                singleDay ? date.formatted(date: .omitted, time: .shortened) : date.formatted(format)
-            }
-            label(tick(first.date), x: rect.minX, y: size.height, anchor: .bottomLeading)
-            if duration >= 2 * 86400 {
-                label(tick(first.date.addingTimeInterval(duration / 2)), x: rect.midX, y: size.height, anchor: .bottom)
-            }
-            label(tick(forecast.reset), x: rect.maxX, y: size.height, anchor: .bottomTrailing)
+            // The lines descend. Prefer the clear side of the current point and
+            // keep the percentage off the horizontal grid as the chart resizes.
+            let below = now.y < rect.minY + 18 || (now.x > rect.maxX - 45 && now.y < rect.maxY - 18)
+            let value = Text(budgetPercent(current.remaining)).font(.system(size: 9, weight: .medium)).foregroundColor(.blue)
+            let resolved = context.resolve(value)
+            let halfWidth = resolved.measure(in: size).width / 2
+            let preferredX = now.x + (below ? -1 : 1) * (halfWidth + 4)
+            let labelX = min(rect.maxX - halfWidth, max(rect.minX + halfWidth, preferredX))
+            var labelY = now.y + (below ? 12 : -10)
+            if abs(labelY - rect.midY) < 7 { labelY = rect.midY + (below ? 7 : -7) }
+            context.draw(resolved, at: CGPoint(x: labelX, y: labelY), anchor: .center)
         }
-        .frame(height: 67)
+        .frame(height: layout.chartHeight)
         .accessibilityLabel(String(localized: "Forecast until reset"))
         .accessibilityValue(budgetPercent(week.available))
     }
