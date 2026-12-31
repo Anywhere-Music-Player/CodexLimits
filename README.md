@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="Docs/Images/AppIcon.png" width="104" height="104" alt="CodexLimits app icon">
+  <img src="Docs/Images/AppIcon.png" width="104" height="104" alt="SwiftCodexLimits app icon">
 </p>
-<h1 align="center">📊 CodexLimits</h1>
+<h1 align="center">📊 SwiftCodexLimits</h1>
 <p align="center">
   <strong>How much Codex usage do you have left?</strong><br>
-  Track your 5-hour and weekly limits on Mac. Set a daily budget and see how much you can use before your weekly reset.
+  Track 5-hour and weekly Codex usage, daily budgets and resets in the macOS menu bar and desktop widgets.
 </p>
 <p align="center">
   <a href="#quick-start">Build &amp; run</a> ·
-  <a href="https://github.com/Anywhere-Music-Player/CodexLimits/releases/latest">Latest release</a> ·
-  <a href="https://github.com/Anywhere-Music-Player/CodexLimits/issues">Report an issue</a> ·
+  <a href="https://github.com/Anywhere-Music-Player/SwiftCodexLimits/releases/latest">Latest release</a> ·
+  <a href="https://github.com/Anywhere-Music-Player/SwiftCodexLimits/issues">Report an issue</a> ·
   <a href="LICENSE">MIT license</a>
 </p>
 
@@ -137,7 +137,7 @@ Choose **30 days** beside **Daily usage**, or open **Settings → Daily usage**.
 
 ## ⏱️ Your limits at a glance
 
-With the daily budget hidden, **86%** of the 5-hour allowance and **54%** of the weekly allowance remain. The timestamp tells you when CodexLimits last updated the numbers. If your account has only a weekly limit, you’ll see a single value.
+With the daily budget hidden, **86%** of the 5-hour allowance and **54%** of the weekly allowance remain. The timestamp tells you when SwiftCodexLimits last updated the numbers. If your account has only a weekly limit, you’ll see a single value.
 
 <p align="center">
   <picture>
@@ -152,7 +152,7 @@ A public announcement can arrive before your account's weekly reset. **Refresh N
 
 With **Show daily budget** and **Show upcoming reset** enabled, **Plan until this reset** turns on automatically when a public deadline falls before your weekly reset and you have usage left. Uncheck it under **Global resets** to return to your daily budget. It stays off for that announcement through refreshes, even if the connection drops. You can turn it back on at any time.
 
-The choice lasts only while CodexLimits is running. A new announcement or restarting the app starts a fresh plan if the deadline is still eligible.
+The choice lasts only while SwiftCodexLimits is running. A new announcement or restarting the app starts a fresh plan if the deadline is still eligible.
 
 <p align="center">
   <picture>
@@ -174,11 +174,11 @@ The arrow and forecast both compare the current and target rates. **Speed up** s
 
 The plan starts at today's first reading or refill and can cross midnight. Turn it off to resume the regular daily budget. The app returns to that budget automatically when the announcement changes or disappears, the deadline passes or a refill is detected. Your preference and history stay intact.
 
-**The announced time is an estimate.** Public report times can differ from your account's actual refill time. CodexLimits never counts a future refill as available usage.
+**The announced time is an estimate.** Public report times can differ from your account's actual refill time. SwiftCodexLimits never counts a future refill as available usage.
 
 ## ⏳ Personal reset credits
 
-Open the menu to see how many credits are available. The orange reminder counts down to the first expiration within 24 hours. An hourglass marks each credit in that window. If the service supplies only a count, CodexLimits cannot show an expiration reminder. The app never redeems credits.
+Open the menu to see how many credits are available. The orange reminder counts down to the first expiration within 24 hours. An hourglass marks each credit in that window. If the service supplies only a count, SwiftCodexLimits cannot show an expiration reminder. The app never redeems credits.
 
 <p align="center">
   <picture>
@@ -265,7 +265,7 @@ Choose colors for five remaining balance ranges. The healthy color also applies 
 
 ## 🖥️ Desktop widgets
 
-Choose **Classic**, **Segments** or **Ring** in **Settings → Themes**. Preview both sizes, then open **Edit Widgets** on your Mac and add a small or medium **CodexLimits** widget.
+Choose **Classic**, **Segments** or **Ring** in **Settings → Themes**. Preview both sizes, then open **Edit Widgets** on your Mac and add a small or medium **SwiftCodexLimits** widget.
 
 <p align="center">
   <picture>
@@ -281,23 +281,25 @@ Keep the app running to refresh usage. Widgets read the latest saved values and 
 
 ## 🚀 Build and run
 
-The app and widget use English. You’ll need a Mac with Xcode that supports the JSON project format (tested with Xcode 27.3), an Apple Developer team for signing and a local Codex runtime. Install the ChatGPT desktop app with its bundled Codex executable or put Codex CLI in `/opt/homebrew/bin` or `/usr/local/bin`. CodexLimits also recognizes the older Codex desktop app. It doesn’t download a runtime.
+The app and widget use English. You’ll need a Mac with Xcode that supports the JSON project format (tested with Xcode 27.3), an Apple Developer team for signing and a local Codex runtime. Install the ChatGPT desktop app with its bundled Codex executable or put Codex CLI in `/opt/homebrew/bin` or `/usr/local/bin`. SwiftCodexLimits also recognizes the older Codex desktop app. It doesn’t download a runtime.
 
-Download the [latest release source](https://github.com/Anywhere-Music-Player/CodexLimits/releases/latest) or clone the repository.
+Download the [latest release source](https://github.com/Anywhere-Music-Player/SwiftCodexLimits/releases/latest) or clone the repository.
 
 ```sh
-git clone https://github.com/Anywhere-Music-Player/CodexLimits.git
-cd CodexLimits
-open CodexLimits.xcodeproj
+git clone https://github.com/Anywhere-Music-Player/SwiftCodexLimits.git
+cd SwiftCodexLimits
+open SwiftCodexLimits.xcodeproj
 ```
 
 1. Select your team for the app and widget targets. Enable the same App Group, `group.com.buildsucceeded.codex-limits`, for both. Check the resolved macOS deployment target in Xcode.
-2. Choose the **CodexLimits** scheme and **My Mac**, then press **⌘R**.
+2. Choose the **SwiftCodexLimits** scheme and **My Mac**, then press **⌘R**.
 3. Open **Settings → Account → Sign in with browser**. Complete sign-in in your default browser, then check your limits in the menu bar.
 4. In **General**, choose a refresh interval of **1, 2, 3 or 5 minutes**. **Launch at login** starts enabled. If macOS requests approval, follow the shortcut to Login Items.
 
 <details>
 <summary>📦 Install a signed build in /Applications</summary>
+
+**Upgrading from CodexLimits?** The installer moves the old app to a backup and installs `/Applications/SwiftCodexLimits.app`. Your sign-in, settings, history and widget identity stay in place. If both app names exist in Applications, the installer stops so you can resolve the duplicate first.
 
 Once signing works, run [`Scripts/install-local.sh`](Scripts/install-local.sh) from the repository root with write access to `/Applications`. It builds and verifies the app and widget, quits the running copy, installs the new build and opens Settings. It saves the previous app under `~/Library/Application Support/CodexLimits/LocalBuildBackups` and restores it if launch verification fails.
 
@@ -306,37 +308,38 @@ Once signing works, run [`Scripts/install-local.sh`](Scripts/install-local.sh) f
 ## 🔐 Account and data
 
 - **Sign-in.** The official Codex app-server handles the browser callback and token refresh. A dedicated `CODEX_HOME` in the app’s sandbox (`Application Support/CodexLimits/BrowserAuth`) keeps this login separate from ChatGPT and Codex CLI. Never share `auth.json`.
-- **Usage.** [CodexAppServer.swift](CodexLimits/Usage/CodexAppServer.swift) calls `account/rateLimits/read` over local stdio. The optional `rateLimitResetCredits` field supplies the count and any available expiration details. Checking usage starts no agent turns or inference requests.
+- **Usage.** [CodexAppServer.swift](SwiftCodexLimits/Usage/CodexAppServer.swift) calls `account/rateLimits/read` over local stdio. The optional `rateLimitResetCredits` field supplies the count and any available expiration details. Checking usage starts no agent turns or inference requests.
 - **Daily budget.** The app keeps detailed readings for up to 50 hours and daily totals for a rolling 30 days, including today. Each day retains its recorded plan. Turning off the budget pauses recording. Signing in again clears local history.
 - **Widgets.** The app saves `usage_snapshot.json` in the shared App Group. The widget reads usage and status without credentials. The app watches for file changes instead of polling every second.
-- **Public reports.** [PublicResets.swift](CodexLimits/App/PublicResets.swift) checks the [Codex Resets status feed](https://codex-resets.com/api/v1/status) alongside usage refreshes without sending account data. Opening the submenu loads [recent reports](https://codex-resets.com/api/v1/resets?limit=10&order=desc) on demand and caches them in memory.
+- **Public reports.** [PublicResets.swift](SwiftCodexLimits/App/PublicResets.swift) checks the [Codex Resets status feed](https://codex-resets.com/api/v1/status) alongside usage refreshes without sending account data. Opening the submenu loads [recent reports](https://codex-resets.com/api/v1/resets?limit=10&order=desc) on demand and caches them in memory.
 
 ## 🛠️ Development
 
 See [Budget behavior and regression cases](Docs/Budget.md) for the formulas, reset boundaries and change log.
 
-The app lives in [CodexLimits](CodexLimits/), shared models and storage in [CodexLimitsShared](CodexLimitsShared/), and the WidgetKit extension in [CodexLimitsWidget](CodexLimitsWidget/).
+The app lives in [SwiftCodexLimits](SwiftCodexLimits/), shared models and storage in [SwiftCodexLimitsShared](SwiftCodexLimitsShared/), and the WidgetKit extension in [SwiftCodexLimitsWidget](SwiftCodexLimitsWidget/).
 
 | Check | Run from the repository root |
 | --- | --- |
 | Daily budgets, weekly forecasts, menu controls, resets and widgets | `Scripts/check-presentation.sh` |
 | Offline app-server protocol, sign-in and persistence | `Scripts/check-browser-auth.sh` |
 | Login item behavior without changing system settings | `Scripts/check-launch-at-login.sh` |
+| Local installation, upgrades and rollback with isolated fixtures | `Scripts/check-install.sh` |
 | Interactive browser sign-in and persistence in a separate sandbox | `Scripts/try-browser-login.sh` |
 
 Set `DAILY_RENDER_DIR` for sample budget charts, `CODEX_LIMITS_RENDER_DIR` to an output directory for settings and widget previews or `CODEX_LIMITS_MENU_RENDER_DIR` for menu bar samples when running the presentation checks.
 
-Edit the [Icon Composer project](CodexLimits/codex-limits.icon/) to change the app icon. The [README image](Docs/Images/AppIcon.png) is the 256 × 256 PNG exported from the compiled macOS icon (`icon_128x128@2x.png` in the icon set).
+Edit the [Icon Composer project](SwiftCodexLimits/codex-limits.icon/) to change the app icon. The [README image](Docs/Images/AppIcon.png) is the 256 × 256 PNG exported from the compiled macOS icon (`icon_128x128@2x.png` in the icon set).
 
 Read the [contributor notes](AGENTS.md) before making changes. For bug reports, include reproduction steps, your Xcode version and the system details available in **Settings → About**.
 
 ## 🔎 Local budget diagnostics
 
-Run `/Applications/CodexLimits.app/Contents/MacOS/CodexLimits --budget-diagnostics` to print the last menu bar update as JSON. Check the process ID and timestamps for freshness. The report includes the last seven daily totals, budget, pace, color and guidance. It stays in local preferences and is cleared when no budget is available. The command prints `{}` if there is no report.
+Run `/Applications/SwiftCodexLimits.app/Contents/MacOS/SwiftCodexLimits --budget-diagnostics` to print the last menu bar update as JSON. Check the process ID and timestamps for freshness. The report includes the last seven daily totals, budget, pace, color and guidance. It stays in local preferences and is cleared when no budget is available. The command prints `{}` if there is no report.
 
-Run `/Applications/CodexLimits.app/Contents/MacOS/CodexLimits --recent-readings` to inspect the last 20 accepted weekly readings, including usage percentages, reset deadlines and observed refill times in UTC. After a refill, late readings from the previous weekly window are ignored.
+Run `/Applications/SwiftCodexLimits.app/Contents/MacOS/SwiftCodexLimits --recent-readings` to inspect the last 20 accepted weekly readings, including usage percentages, reset deadlines and observed refill times in UTC. After a refill, late readings from the previous weekly window are ignored.
 
-Run `/Applications/CodexLimits.app/Contents/MacOS/CodexLimits --reset-diagnostics` for the last public reset decision, schedule, setting and countdown text.
+Run `/Applications/SwiftCodexLimits.app/Contents/MacOS/SwiftCodexLimits --reset-diagnostics` for the last public reset decision, schedule, setting and countdown text.
 
 In regular daily mode, below 20% of the budget, the indicator stays green with a checkmark. From 20% onward, **Spent less** and **Spent more** compare usage with the plan. A pace projected to exhaust the budget triggers an orange **Too fast** warning when usage is above plan and at least 25% of the budget is spent. At 75% spent, a fast pace triggers red even if earlier spending was low. Exhaustion is red.
 

@@ -1,21 +1,21 @@
 import SwiftUI
 import WidgetKit
 
-struct CodexLimitsTimelineProvider: TimelineProvider {
-    func placeholder(in context: Context) -> CodexLimitsEntry {
-        CodexLimitsEntry(date: Date(), snapshot: Self.placeholderSnapshot)
+struct SwiftCodexLimitsTimelineProvider: TimelineProvider {
+    func placeholder(in context: Context) -> SwiftCodexLimitsEntry {
+        SwiftCodexLimitsEntry(date: Date(), snapshot: Self.placeholderSnapshot)
     }
 
-    func getSnapshot(in context: Context, completion: @escaping (CodexLimitsEntry) -> Void) {
+    func getSnapshot(in context: Context, completion: @escaping (SwiftCodexLimitsEntry) -> Void) {
         let snapshot = context.isPreview ? Self.placeholderSnapshot : UsageSnapshotStore.load()
-        completion(CodexLimitsEntry(
+        completion(SwiftCodexLimitsEntry(
             date: Date(),
             snapshot: snapshot,
             usageStatus: context.isPreview ? .ready : UsageStatusStore.load(hasSnapshot: snapshot != nil)
         ))
     }
 
-    func getTimeline(in context: Context, completion: @escaping (Timeline<CodexLimitsEntry>) -> Void) {
+    func getTimeline(in context: Context, completion: @escaping (Timeline<SwiftCodexLimitsEntry>) -> Void) {
         let now = Date()
         let snapshot = UsageSnapshotStore.load()
         let status = UsageStatusStore.load(hasSnapshot: snapshot != nil)
@@ -27,7 +27,7 @@ struct CodexLimitsTimelineProvider: TimelineProvider {
         let dates = (0...60).map { now.addingTimeInterval(TimeInterval($0 * 60)) }
         let resets = [snapshot?.primaryWindow?.resetAt, snapshot?.secondaryWindow?.resetAt]
             .compactMap { $0 }.filter { $0 > now && $0 < now.addingTimeInterval(3600) }
-        let entries = Set(dates + resets).sorted().map { CodexLimitsEntry(date: $0, snapshot: snapshot, usageStatus: status) }
+        let entries = Set(dates + resets).sorted().map { SwiftCodexLimitsEntry(date: $0, snapshot: snapshot, usageStatus: status) }
         completion(Timeline(entries: entries, policy: .after(nextUpdate)))
     }
 
@@ -48,15 +48,15 @@ struct CodexLimitsTimelineProvider: TimelineProvider {
     )
 }
 
-struct CodexLimitsEntry: TimelineEntry {
+struct SwiftCodexLimitsEntry: TimelineEntry {
     let date: Date
     let snapshot: UsageSnapshot?
     var usageStatus: UsageStatus = .ready
 }
 
-struct CodexLimitsWidgetView: View {
+struct SwiftCodexLimitsWidgetView: View {
     @Environment(\.widgetFamily) private var family
-    let entry: CodexLimitsEntry
+    let entry: SwiftCodexLimitsEntry
 
     var body: some View {
         CodexWidgetContentView(
@@ -78,18 +78,18 @@ struct CodexLimitsWidgetView: View {
     }
 }
 
-struct CodexLimitsWidget: Widget {
+struct SwiftCodexLimitsWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(
             kind: AppConfiguration.widgetKind,
-            provider: CodexLimitsTimelineProvider()
+            provider: SwiftCodexLimitsTimelineProvider()
         ) { entry in
-            CodexLimitsWidgetView(entry: entry)
+            SwiftCodexLimitsWidgetView(entry: entry)
                 .containerBackground(for: .widget) {
                     Color.clear
                 }
         }
-        .configurationDisplayName("Codex Limits")
+        .configurationDisplayName("SwiftCodexLimits")
         .description(String(localized: "widget.description"))
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()

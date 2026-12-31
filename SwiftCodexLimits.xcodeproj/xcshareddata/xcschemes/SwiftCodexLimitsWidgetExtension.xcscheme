@@ -17,9 +17,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "42D45BB72EF64A5000A51EA8"
-               BuildableName = "CodexLimitsWidgetExtension.appex"
-               BlueprintName = "CodexLimitsWidgetExtension"
-               ReferencedContainer = "container:CodexLimits.xcodeproj">
+               BuildableName = "SwiftCodexLimitsWidgetExtension.appex"
+               BlueprintName = "SwiftCodexLimitsWidgetExtension"
+               ReferencedContainer = "container:SwiftCodexLimits.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
@@ -31,9 +31,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "42D45B892EF649FE00A51EA8"
-               BuildableName = "CodexLimits.app"
-               BlueprintName = "CodexLimits"
-               ReferencedContainer = "container:CodexLimits.xcodeproj">
+               BuildableName = "SwiftCodexLimits.app"
+               BlueprintName = "SwiftCodexLimits"
+               ReferencedContainer = "container:SwiftCodexLimits.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -64,17 +64,17 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "42D45BB72EF64A5000A51EA8"
-            BuildableName = "CodexLimitsWidgetExtension.appex"
-            ReferencedContainer = "container:CodexLimits.xcodeproj">
+            BuildableName = "SwiftCodexLimitsWidgetExtension.appex"
+            ReferencedContainer = "container:SwiftCodexLimits.xcodeproj">
          </BuildableReference>
       </RemoteRunnable>
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "42D45B892EF649FE00A51EA8"
-            BuildableName = "CodexLimits.app"
-            BlueprintName = "CodexLimits"
-            ReferencedContainer = "container:CodexLimits.xcodeproj">
+            BuildableName = "SwiftCodexLimits.app"
+            BlueprintName = "SwiftCodexLimits"
+            ReferencedContainer = "container:SwiftCodexLimits.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <EnvironmentVariables>
@@ -108,9 +108,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "42D45B892EF649FE00A51EA8"
-            BuildableName = "CodexLimits.app"
-            BlueprintName = "CodexLimits"
-            ReferencedContainer = "container:CodexLimits.xcodeproj">
+            BuildableName = "SwiftCodexLimits.app"
+            BlueprintName = "SwiftCodexLimits"
+            ReferencedContainer = "container:SwiftCodexLimits.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

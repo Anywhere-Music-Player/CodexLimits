@@ -221,7 +221,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             button.setAccessibilityLabel(button.toolTip)
             return
         }
-        button.setAccessibilityLabel(state.usageStatus.message ?? "CodexLimits")
+        button.setAccessibilityLabel(state.usageStatus.message ?? "SwiftCodexLimits")
         statusItem.length = NSStatusItem.squareLength
         if state.usageStatus.needsAttention {
             button.image = NSImage(systemSymbolName: "exclamationmark.circle.fill",

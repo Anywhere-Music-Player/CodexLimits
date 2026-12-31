@@ -135,7 +135,7 @@ struct SettingsView: View {
                 .tag(section)
             }
             .listStyle(.sidebar)
-            .navigationTitle("CodexLimits")
+            .navigationTitle("SwiftCodexLimits")
             .navigationSplitViewColumnWidth(min: 160, ideal: 180, max: 220)
         } detail: {
             settingsContent
@@ -221,7 +221,7 @@ struct SettingsView: View {
     private var dashboardHeader: some View {
         HStack(spacing: 18) {
             VStack(alignment: .leading, spacing: 7) {
-                Text("CodexLimits")
+                Text("SwiftCodexLimits")
                     .font(.system(size: 30, weight: .heavy, design: .rounded))
 
                 HStack(spacing: 7) {
@@ -295,7 +295,7 @@ struct SettingsView: View {
                 set: { launchAtLogin.setEnabled($0) }
             ))
             if launchAtLogin.status == .requiresApproval {
-                Text("Allow CodexLimits in Login Items to enable automatic launch.")
+                Text("Allow SwiftCodexLimits in Login Items to enable automatic launch.")
                     .foregroundStyle(.secondary)
                 Button("Open Login Items") { SMAppService.openSystemSettingsLoginItems() }
             }

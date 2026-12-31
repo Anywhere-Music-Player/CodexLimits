@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-build_dir=$(mktemp -d "${TMPDIR:-/tmp}/codexlimits-checks.XXXXXX")
+mkdir -p build
+build_dir=$(mktemp -d "$PWD/build/swiftcodexlimits-checks.XXXXXX")
 trap 'rm -rf "$build_dir"' EXIT
 bundle="$build_dir/PresentationChecks.app"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
@@ -17,23 +18,23 @@ cat > "$bundle/Contents/Info.plist" <<'PLIST'
 <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
-xcrun xcstringstool compile --output-directory "$bundle/Contents/Resources" CodexLimits/Localizable.xcstrings
-xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -module-cache-path "${SWIFT_MODULE_CACHE_PATH:-${TMPDIR:-/tmp}/codexlimits-swift-module-cache}" -parse-as-library -swift-version 5 \
+xcrun xcstringstool compile --output-directory "$bundle/Contents/Resources" SwiftCodexLimits/Localizable.xcstrings
+xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -parse-as-library -swift-version 5 \
   -enable-upcoming-feature MemberImportVisibility \
-  CodexLimitsShared/UsageModels.swift \
-  CodexLimitsShared/CodexWidgetContentView.swift \
-  CodexLimits/App/DailyBudget.swift CodexLimits/App/DailyBudgetView.swift \
-  CodexLimits/App/BudgetForecast.swift \
-  CodexLimits/App/AppState.swift \
-  CodexLimits/App/PublicResets.swift \
-  CodexLimits/App/PublicResetMenu.swift \
-  CodexLimits/App/ResetExpiryReminder.swift \
-  CodexLimits/App/AboutView.swift \
-  CodexLimits/App/LaunchAtLogin.swift \
-  CodexLimits/App/MenuBarController.swift \
-  CodexLimits/App/SettingsView.swift \
-  CodexLimits/App/SettingsWindowController.swift \
-  CodexLimits/Usage/CodexUsageFetcher.swift \
-  CodexLimits/Usage/CodexAppServer.swift \
+  SwiftCodexLimitsShared/UsageModels.swift \
+  SwiftCodexLimitsShared/CodexWidgetContentView.swift \
+  SwiftCodexLimits/App/DailyBudget.swift SwiftCodexLimits/App/DailyBudgetView.swift \
+  SwiftCodexLimits/App/BudgetForecast.swift \
+  SwiftCodexLimits/App/AppState.swift \
+  SwiftCodexLimits/App/PublicResets.swift \
+  SwiftCodexLimits/App/PublicResetMenu.swift \
+  SwiftCodexLimits/App/ResetExpiryReminder.swift \
+  SwiftCodexLimits/App/AboutView.swift \
+  SwiftCodexLimits/App/LaunchAtLogin.swift \
+  SwiftCodexLimits/App/MenuBarController.swift \
+  SwiftCodexLimits/App/SettingsView.swift \
+  SwiftCodexLimits/App/SettingsWindowController.swift \
+  SwiftCodexLimits/Usage/CodexUsageFetcher.swift \
+  SwiftCodexLimits/Usage/CodexAppServer.swift \
   Tests/DailyBudgetChecks.swift Tests/PublicResetChecks.swift Tests/ResetExpiryChecks.swift Tests/PresentationChecks.swift -o "$bundle/Contents/MacOS/checks"
 "$bundle/Contents/MacOS/checks"

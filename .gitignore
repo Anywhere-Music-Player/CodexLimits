@@ -52,3 +52,4 @@ handoff.md
 docs/*
 !Docs/Budget.md
 CodexLimits.app
+SwiftCodexLimits.app

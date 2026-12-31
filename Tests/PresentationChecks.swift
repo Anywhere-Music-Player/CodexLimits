@@ -336,7 +336,7 @@ struct PresentationChecks {
         check(!ResetCountdown.text(resetAt: now.addingTimeInterval(1), relativeTo: now).contains("-"), "Sub-minute duration must not go negative")
         check(ResetCountdown.text(resetAt: weekly.resetAt!, relativeTo: now) != ResetCountdown.text(resetAt: weekly.resetAt!, relativeTo: now.addingTimeInterval(3600)), "Countdown must advance with entry date")
         check(WidgetLayoutStyle(rawValue: "themeOne") == .themeOne && WidgetLayoutStyle(rawValue: "themeTwo") == .themeTwo, "Existing theme preferences must survive")
-        let suiteName = "CodexLimits.StatusChecks.\(UUID().uuidString)"
+        let suiteName = "SwiftCodexLimits.StatusChecks.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
         check(UsageStatusStore.load(hasSnapshot: false, defaults: defaults) == .signedOut,
@@ -363,6 +363,14 @@ struct PresentationChecks {
               && about.supportSummary.contains("42.7.3") && about.supportSummary.contains("123")
               && about.supportSummary.contains(about.systemVersion),
               "Copied app information must identify the actual app build and system")
+        check(about.supportSummary.hasPrefix("SwiftCodexLimits\n")
+              && AboutInformation.repositoryURL.lastPathComponent == "SwiftCodexLimits",
+              "The support summary and repository must use the public app name")
+        check(AppConfiguration.widgetKind == "CodexLimitsWidget"
+              && AppConfiguration.snapshotDirectory == "Library/Application Support/CodexLimits"
+              && AppConfiguration.urlScheme == "codex-limits"
+              && AppConfiguration.appGroupIdentifier == "group.com.buildsucceeded.codex-limits",
+              "Upgrades must preserve widget, storage and deep link identifiers")
         print("Passed \(checks) presentation checks")
 
         if let output = ProcessInfo.processInfo.environment["CODEX_LIMITS_ABOUT_RENDER_DIR"] {

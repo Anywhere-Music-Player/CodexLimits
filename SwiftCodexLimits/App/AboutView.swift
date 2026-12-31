@@ -3,7 +3,7 @@ import SwiftUI
 
 struct AboutInformation {
     static let developer = "Volodymyr Klymenko"
-    static let repositoryURL = URL(string: "https://github.com/Anywhere-Music-Player/CodexLimits")!
+    static let repositoryURL = URL(string: "https://github.com/Anywhere-Music-Player/SwiftCodexLimits")!
     static let releasesURL = repositoryURL.appendingPathComponent("releases")
     static let issuesURL = repositoryURL.appendingPathComponent("issues/new/choose")
     static let licenseURL = repositoryURL.appendingPathComponent("blob/main/LICENSE")
@@ -33,7 +33,7 @@ struct AboutInformation {
     // Keep diagnostics limited to app/system metadata, with no account or device identifiers.
     var supportSummary: String {
         """
-        CodexLimits
+        SwiftCodexLimits
         \(String(localized: "Version")): \(version)
         \(String(localized: "Build")): \(build)
         macOS: \(systemVersion)
@@ -59,7 +59,7 @@ struct AboutView: View {
                     .frame(width: 80, height: 80)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(verbatim: "CodexLimits")
+                    Text(verbatim: "SwiftCodexLimits")
                         .font(.system(size: 28, weight: .bold, design: .rounded))
                     Text("Your remaining ChatGPT Codex usage, at a glance.")
                         .foregroundStyle(.secondary)

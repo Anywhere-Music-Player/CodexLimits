@@ -1,7 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-build_dir=$(mktemp -d "${TMPDIR:-/tmp}/codexlimits-login-checks.XXXXXX")
+mkdir -p build
+build_dir=$(mktemp -d "$PWD/build/swiftcodexlimits-login-checks.XXXXXX")
 trap 'rm -rf "$build_dir"' EXIT
-xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -module-cache-path "${TMPDIR:-/tmp}/codexlimits-swift-module-cache" -parse-as-library -swift-version 5 CodexLimits/App/LaunchAtLogin.swift Tests/LaunchAtLoginChecks.swift -o "$build_dir/checks"
+xcrun swiftc -target "$(uname -m)-apple-macosx14.0" -parse-as-library -swift-version 5 SwiftCodexLimits/App/LaunchAtLogin.swift Tests/LaunchAtLoginChecks.swift -o "$build_dir/checks"
 "$build_dir/checks"

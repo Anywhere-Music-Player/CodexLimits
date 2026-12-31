@@ -13,29 +13,29 @@
   "files": [
     {
       "kind": "folder",
-      "path": "CodexLimits",
+      "path": "SwiftCodexLimits",
       "target-membership": [
-        "CodexLimits",
+        "SwiftCodexLimits",
       ],
       "membership-exceptions": [
         {
-          "target": "CodexLimits",
+          "target": "SwiftCodexLimits",
           "exclusions": [
             "Info.plist",
           ],
         },
       ],
     },
-    { "kind": "folder", "path": "CodexLimitsShared", "target-membership": [ "CodexLimits", "CodexLimitsWidgetExtension" ] },
+    { "kind": "folder", "path": "SwiftCodexLimitsShared", "target-membership": [ "SwiftCodexLimits", "SwiftCodexLimitsWidgetExtension" ] },
     {
       "kind": "folder",
-      "path": "CodexLimitsWidget",
+      "path": "SwiftCodexLimitsWidget",
       "target-membership": [
-        "CodexLimitsWidgetExtension",
+        "SwiftCodexLimitsWidgetExtension",
       ],
       "membership-exceptions": [
         {
-          "target": "CodexLimitsWidgetExtension",
+          "target": "SwiftCodexLimitsWidgetExtension",
           "exclusions": [
             "Info.plist",
           ],
@@ -45,26 +45,26 @@
       "kind": "group",
       "name": "Frameworks",
       "children": [
-        { "path": "<SDK>/System/Library/Frameworks/WidgetKit.framework", "target-membership": [ "CodexLimitsWidgetExtension/frameworks" ] },
-        { "path": "<SDK>/System/Library/Frameworks/SwiftUI.framework", "target-membership": [ "CodexLimitsWidgetExtension/frameworks" ] },
+        { "path": "<SDK>/System/Library/Frameworks/WidgetKit.framework", "target-membership": [ "SwiftCodexLimitsWidgetExtension/frameworks" ] },
+        { "path": "<SDK>/System/Library/Frameworks/SwiftUI.framework", "target-membership": [ "SwiftCodexLimitsWidgetExtension/frameworks" ] },
       ],
     }, {
       "kind": "group",
       "name": "Products",
       "children": [
-        { "path": "<PRODUCTS>/CodexLimits.app", "id": "42D45B8A2EF649FE00A51EA8", "type": "wrapper.application", "index": false },
-        { "path": "<PRODUCTS>/CodexLimitsWidgetExtension.appex", "id": "42D45BB82EF64A5000A51EA8", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "CodexLimits/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/SwiftCodexLimits.app", "id": "42D45B8A2EF649FE00A51EA8", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/SwiftCodexLimitsWidgetExtension.appex", "id": "42D45BB82EF64A5000A51EA8", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "SwiftCodexLimits/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
       ],
     },
   ],
   "targets": [
     {
-      "name": "CodexLimits",
+      "name": "SwiftCodexLimits",
       "id": "42D45B892EF649FE00A51EA8",
-      "product": "Products/CodexLimits.app",
+      "product": "Products/SwiftCodexLimits.app",
       "product-type": "application",
       "dependencies": [
-        "CodexLimitsWidgetExtension",
+        "SwiftCodexLimitsWidgetExtension",
       ],
       "build-phases": [
         "compile-sources",
@@ -81,20 +81,20 @@
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
         "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": "YES",
         "CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION[config=Debug]": "YES",
-        "CODE_SIGN_ENTITLEMENTS": "CodexLimits/CodexLimits.entitlements",
+        "CODE_SIGN_ENTITLEMENTS": "SwiftCodexLimits/SwiftCodexLimits.entitlements",
         "CODE_SIGN_IDENTITY": "Apple Development",
         "CODE_SIGN_STYLE": "Automatic",
         "COMBINE_HIDPI_IMAGES": "YES",
-        "CURRENT_PROJECT_VERSION": "16",
+        "CURRENT_PROJECT_VERSION": "17",
         "DEAD_CODE_STRIPPING": "YES",
         "DEVELOPMENT_TEAM": "L3UA46DS39",
         "ENABLE_APP_SANDBOX": "YES",
         "ENABLE_HARDENED_RUNTIME": "YES",
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
-        "INFOPLIST_FILE": "CodexLimits/Info.plist",
-        "INFOPLIST_KEY_CFBundleDisplayName": "CodexLimits",
-        "INFOPLIST_KEY_CFBundleName": "CodexLimits",
+        "INFOPLIST_FILE": "SwiftCodexLimits/Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "SwiftCodexLimits",
+        "INFOPLIST_KEY_CFBundleName": "SwiftCodexLimits",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.utilities",
         "INFOPLIST_KEY_LSUIElement": "YES",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "© 2026 Volodymyr",
@@ -103,7 +103,7 @@
           "@executable_path/../Frameworks",
         ],
         "MACOSX_DEPLOYMENT_TARGET": "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)",
-        "MARKETING_VERSION": "26.12.8",
+        "MARKETING_VERSION": "26.12.9",
         "PRODUCT_BUNDLE_IDENTIFIER": "com.buildsucceeded.codex-limits",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "PROVISIONING_PROFILE_SPECIFIER": "",
@@ -116,9 +116,9 @@
         "SWIFT_VERSION": "5.0",
       },
     }, {
-      "name": "CodexLimitsWidgetExtension",
+      "name": "SwiftCodexLimitsWidgetExtension",
       "id": "42D45BB72EF64A5000A51EA8",
-      "product": "Products/CodexLimitsWidgetExtension.appex",
+      "product": "Products/SwiftCodexLimitsWidgetExtension.appex",
       "product-type": "app-extension",
       "build-phases": [
         "compile-sources",
@@ -128,17 +128,17 @@
       "build-settings": {
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
         "ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME": "WidgetBackground",
-        "CODE_SIGN_ENTITLEMENTS": "CodexLimitsWidget/CodexLimitsWidget.entitlements",
+        "CODE_SIGN_ENTITLEMENTS": "SwiftCodexLimitsWidget/SwiftCodexLimitsWidget.entitlements",
         "CODE_SIGN_IDENTITY": "Apple Development",
         "CODE_SIGN_STYLE": "Automatic",
-        "CURRENT_PROJECT_VERSION": "16",
+        "CURRENT_PROJECT_VERSION": "17",
         "DEAD_CODE_STRIPPING": "YES",
         "DEVELOPMENT_TEAM": "L3UA46DS39",
         "ENABLE_APP_SANDBOX": "YES",
         "ENABLE_HARDENED_RUNTIME": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
-        "INFOPLIST_FILE": "CodexLimitsWidget/Info.plist",
-        "INFOPLIST_KEY_CFBundleDisplayName": "CodexLimitsWidget",
+        "INFOPLIST_FILE": "SwiftCodexLimitsWidget/Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "SwiftCodexLimits",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "© 2026 Volodymyr",
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",
@@ -146,7 +146,7 @@
           "@executable_path/../../../../Frameworks",
         ],
         "MACOSX_DEPLOYMENT_TARGET": "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)",
-        "MARKETING_VERSION": "26.12.8",
+        "MARKETING_VERSION": "26.12.9",
         "PRODUCT_BUNDLE_IDENTIFIER": "com.buildsucceeded.codex-limits.widget",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "PROVISIONING_PROFILE_SPECIFIER": "",

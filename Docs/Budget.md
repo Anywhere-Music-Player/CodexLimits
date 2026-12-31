@@ -4,7 +4,7 @@ Use this reference when changing the menu, history, diagnostics or reset logic. 
 
 ## 🧮 Daily allocation
 
-[DailyHistory and WeeklyOutlook](../CodexLimits/App/DailyBudget.swift) use the latest weekly reading and local calendar boundaries. The preferred daily budget is an integer from 1 through 100. Only the user changes that setting.
+[DailyHistory and WeeklyOutlook](../SwiftCodexLimits/App/DailyBudget.swift) use the latest weekly reading and local calendar boundaries. The preferred daily budget is an integer from 1 through 100. Only the user changes that setting.
 
 | Input | Meaning |
 | --- | --- |
@@ -46,7 +46,7 @@ Use this reference when changing the menu, history, diagnostics or reset logic. 
 
 **What if I use more today?** opens below the columns, above the native reset commands. Start collapsed. Store only the disclosure state in `CodexLimits.budgetPreviewExpanded`, independently of Budget details. In wide menus place the slider beside its results. In narrow menus stack them. Hide this control during global plans, when the weekly balance is empty or unknown, or when there is no future allocation. Reserve room for the footer, system commands and extra reset rows before sizing the charts. Allow scrolling inside the details panel if needed. Recreate the native menu after a toggle because AppKit retains its previous maximum width.
 
-Use [BudgetForecast](../CodexLimits/App/BudgetForecast.swift) only with a valid weekly window in daily mode. Start both projections at R. Spend `max(0, P - S)` evenly over today's remaining interval for the preferred path, then P times each future day's weight. Interpolate within the first interval that reaches zero. The adjusted path uses today's allocation followed by the unrounded future rate. Do not project from the last hour's pace or deduct previous overspending again.
+Use [BudgetForecast](../SwiftCodexLimits/App/BudgetForecast.swift) only with a valid weekly window in daily mode. Start both projections at R. Spend `max(0, P - S)` evenly over today's remaining interval for the preferred path, then P times each future day's weight. Interpolate within the first interval that reaches zero. The adjusted path uses today's allocation followed by the unrounded future rate. Do not project from the last hour's pace or deduct previous overspending again.
 
 With 83 left at midnight, P of 14 and a reset six days later at 03:38:38, the preferred path runs out around 22:17 the night before. The shortfall is 3.13 points. The adjusted plan assigns approximately 13.49 per full day and 2.05 for the last 3 hours, 38 minutes and 38 seconds. A surplus stays separate. Global plans keep their own deadline and pace.
 
@@ -55,11 +55,11 @@ With 83 left at midnight, P of 14 and a reset six days later at 03:38:38, the pr
 - Store up to 50 hours of detailed samples and 30 local calendar days of totals on this Mac. Disabling tracking pauses collection. Clearing the account snapshot clears history. Skip out-of-order samples and windows outside the weekly duration tolerance.
 - Close a day on the next reading. Attribute a timely exact-midnight increment once to the closing day. A changed reading across a gap longer than six minutes cannot reliably locate that change. Mark uncertain totals as lower bounds. Do not invent a zero for a missing day.
 - A full refill or observed change of cycle restarts spending and pace. Reject late replies for retired deadlines, allowing clock drift. On reopening, replay recent samples and repair affected days. A timer or an announcement alone cannot establish a refill.
-- Archive the plan with the day. Compare only the last cycle's usage with that plan. Before-reset usage stays gray, including earlier cycles on multiple-refill days. Unknown plans remain gray. Match is yellow. Excess is red above the green portion within plan. The compact labels preserve very small overruns. Hover retains hundredths. The [monthly grid](../CodexLimits/App/SettingsView.swift) uses the same split.
+- Archive the plan with the day. Compare only the last cycle's usage with that plan. Before-reset usage stays gray, including earlier cycles on multiple-refill days. Unknown plans remain gray. Match is yellow. Excess is red above the green portion within plan. The compact labels preserve very small overruns. Hover retains hundredths. The [monthly grid](../SwiftCodexLimits/App/SettingsView.swift) uses the same split.
 
 ## 🌐 Alternative reset plan
 
-[PublicResetMenu](../CodexLimits/App/PublicResetMenu.swift) selects an eligible announcement once per session. A manual opt-out lasts for that announcement in memory. The original opening pool and time axis can span midnight. An expired, removed or refilled plan returns to daily planning. Personal reset credits alone do not change the balance.
+[PublicResetMenu](../SwiftCodexLimits/App/PublicResetMenu.swift) selects an eligible announcement once per session. A manual opt-out lasts for that announcement in memory. The original opening pool and time axis can span midnight. An expired, removed or refilled plan returns to daily planning. Personal reset credits alone do not change the balance.
 
 During a global plan, compare the recent pace with the target to use the remaining pool by the announced deadline. The original line measures past savings. Do not show a daily reduction, duplicate the weekly balance or replace calendar history with global spending.
 

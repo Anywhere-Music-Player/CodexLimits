@@ -125,7 +125,7 @@ struct CodexWidgetContentView: View {
             if windows.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("No usage data").font(.headline)
-                    Text(usageStatus == .failed ? String(localized: "Refresh failed") : String(localized: "Open CodexLimits to sign in")).font(.caption)
+                    Text(usageStatus == .failed ? String(localized: "Refresh failed") : String(localized: "Open SwiftCodexLimits to sign in")).font(.caption)
                         .foregroundStyle(theme.secondaryText)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

@@ -92,7 +92,7 @@ final class CodexAppServer {
             output = stdout.fileHandleForReading
             try child.run()
             _ = try await request("initialize", params: ["clientInfo": [
-                "name": "codex_limits", "title": "CodexLimits", "version": "1.0"
+                "name": "codex_limits", "title": "SwiftCodexLimits", "version": "1.0"
             ]])
             try send(["method": "initialized", "params": [:]])
         }

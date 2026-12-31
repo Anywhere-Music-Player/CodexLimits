@@ -1,8 +1,8 @@
-# CodexLimits Contributor Notes
+# SwiftCodexLimits Contributor Notes
 
 ## Purpose
 
-CodexLimits is a macOS menu bar app and WidgetKit extension that display ChatGPT Codex 5-hour and weekly usage percentages.
+SwiftCodexLimits is a macOS menu bar app and WidgetKit extension that display ChatGPT Codex 5-hour and weekly usage percentages.
 
 ## Scope
 
@@ -14,9 +14,9 @@ CodexLimits is a macOS menu bar app and WidgetKit extension that display ChatGPT
 
 ## Structure
 
-- `CodexLimits/`: app entry point, menu bar, settings, browser login, and Codex fetcher.
-- `CodexLimitsShared/`: snapshot storage, refresh settings, and shared models.
-- `CodexLimitsWidget/`: the single Codex usage widget.
+- `SwiftCodexLimits/`: app entry point, menu bar, settings, browser login, and Codex fetcher.
+- `SwiftCodexLimitsShared/`: snapshot storage, refresh settings, and shared models.
+- `SwiftCodexLimitsWidget/`: the single Codex usage widget.
 
 ## Identifiers
 

@@ -1170,7 +1170,7 @@
     "Codex" : {},
     "Codex account" : {},
     "Codex sign in" : {},
-    "CodexLimits" : {},
+    "SwiftCodexLimits" : {},
     "Complete sign in" : {},
     "content.5hours" : {
       "extractionState" : "manual",
@@ -1304,7 +1304,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "About CodexLimits"
+            "value" : "About SwiftCodexLimits"
           }
         }
       }
@@ -1332,7 +1332,7 @@
       }
     },
     "No usage data" : {},
-    "Open CodexLimits to sign in" : {},
+    "Open SwiftCodexLimits to sign in" : {},
     "Preview" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1561,7 +1561,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CodexLimits Settings"
+            "value" : "SwiftCodexLimits Settings"
           }
         }
       }
@@ -1576,12 +1576,12 @@
         }
       }
     },
-    "Allow CodexLimits in Login Items to enable automatic launch." : {
+    "Allow SwiftCodexLimits in Login Items to enable automatic launch." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Allow CodexLimits in Login Items to enable automatic launch."
+            "value" : "Allow SwiftCodexLimits in Login Items to enable automatic launch."
           }
         }
       }

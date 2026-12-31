@@ -4,7 +4,7 @@ import ServiceManagement
 @main
 struct LaunchAtLoginChecks {
     @MainActor static func main() {
-        let suite = "CodexLimits.LoginChecks.\(UUID())"
+        let suite = "SwiftCodexLimits.LoginChecks.\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         var status = SMAppService.Status.notRegistered

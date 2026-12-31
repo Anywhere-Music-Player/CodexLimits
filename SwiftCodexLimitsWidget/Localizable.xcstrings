@@ -15,7 +15,7 @@
       }
     },
     "Codex" : {},
-    "Codex Limits" : {},
+    "SwiftCodexLimits" : {},
     "In %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28,7 +28,7 @@
       }
     },
     "No usage data" : {},
-    "Open CodexLimits to sign in" : {},
+    "Open SwiftCodexLimits to sign in" : {},
     "Refresh failed" : {
       "extractionState" : "manual",
       "localizations" : {
