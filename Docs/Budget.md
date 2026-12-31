@@ -37,6 +37,7 @@ Use this reference when changing the menu, history, diagnostics or reset logic. 
 - **Menu bar** shows the available amount followed by the signed difference from the daily dashed line, rounded to tenths. A positive value means savings and a negative value means excess spending so far. With partial history the difference is an upper bound. Keep possible savings neutral. Omit the difference at rounded zero, on reserve, while paused and during global plans.
 - **Saved so far** and **Spent above plan** compare spending with the dashed line at this moment. The line runs from midnight or refill to the earlier of midnight and reset. Local noon stays centered on 23- and 25-hour days. Never add savings to the available balance.
 - **Current** uses the last hour of readings, with at least ten minutes of history. **Target** divides the available allocation by hours remaining. Early charges below one fifth of the plan get a grace period for pace warnings. Exhaustion takes priority.
+- **Menu bar pace** centers the action above Current / Target in a 59 pt section that grows for wide numbers. The action and current rate share a color. The slash and target use the standard text color. For example, with 68 points left and about 18.4 hours to go in a global plan, show red **↑ Speed up** above **0.00 / 3.70**, with only 0.00 in red on the second line. When measuring, show a gray ellipsis for Current. Keep the ≤ bound on a partial target.
 - **What if I use more today?** simulates additional spending without changing history. **Stop now** divides R by F when at least one full day remains. With less time left, show the allocation up to the actual reset. Keep this forecast separate from today's reduction.
 
 ## 📈 Forecast until reset
@@ -62,12 +63,16 @@ With 83 left at midnight, P of 14 and a reset six days later at 03:38:38, the pr
 
 During a global plan, compare the recent pace with the target to use the remaining pool by the announced deadline. The original line measures past savings. Do not show a daily reduction, duplicate the weekly balance or replace calendar history with global spending.
 
+Show only the 306 pt summary during an active global plan. Omit the **Budget details** button, right column and spending preview. For example, a 596 pt expanded budget returns to 596 pt when daily planning resumes. A collapsed budget returns to 306 pt with its button available. Keep both saved disclosure preferences across the switch. An announcement alone does not hide the controls.
+
 ## 🧪 Checks and change log
 
 Run `bash Scripts/check-presentation.sh`. The [daily checks](../Tests/DailyBudgetChecks.swift) cover the midnight example, history reopening, partial data, stale replies, small excesses, reserve, settings changes, global planning and daylight saving boundaries. For an installed app, compare `--budget-diagnostics` timestamps and PID with the running process. Inspect `dailyPlan`, `dailyReduction`, `caption`, `pausedBalance` and the per-day `plan`, `beforeReset`, `afterReset` and `overBudget` fields.
 
 | Change | Behavior to preserve |
 | --- | --- |
+| 31 Dec 2026 | Put pace guidance above Current / Target. Check stable width, reading order and the separate colors of both rates in light and dark appearances. |
+| 31 Dec 2026 | Hide both disclosures during a global plan. Check compact and tall menus, saved preferences and the effective details state in diagnostics. |
 | 31 Dec 2026 | Match the signed menu bar difference to the daily chart. Test the 01:14 example, savings, partial readings and rounded zero. |
 | 01b4434 | Align the charts, pace rows and schedules. Test both independent disclosures in wide and narrow menus, including short screens. |
 | 860f7dc | Open the saved details panel on the right. Compare the preferred and adjusted paths and label the last partial day. |

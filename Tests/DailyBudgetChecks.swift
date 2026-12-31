@@ -208,7 +208,8 @@ enum DailyBudgetChecks {
         precondition(partial.target == 0.5 && partial.depletion == time(7.5))
         precondition(partial.dailySavingsRow?.value.hasPrefix("≥ ") == true)
         precondition(partial.statusCaption.string == partial.advice + " (≤ −" + budgetPercent(0.9) + ")")
-        precondition(partial.targetCaption.hasPrefix("≤ ") && partial.paceCaption.hasPrefix("↓ "))
+        precondition(partial.paceAction.title == "↓ Slow down")
+        precondition(partial.paceRates.string == paceNumber(2) + " / ≤ " + paceNumber(0.5))
         precondition(partial.chartPoints().first!.x == 1.0 / 24)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
             let renderer = ImageRenderer(content: DailyBudgetView(budget: partial)
@@ -680,12 +681,42 @@ enum DailyBudgetChecks {
         }
         let tallLayout = BudgetMenuLayout(visibleHeight: 1000)
         let small = BudgetMenuLayout(visibleHeight: 682, extraRows: 2)
+        func checkGlobalMenu(_ layout: BudgetMenuLayout, detailsOpen: Bool) throws {
+            let globalMenu = DailyBudgetMenu(state: budgetMenu.state, initial: temporary, layout: layout)
+            let item = globalMenu.menuItem(defaults: defaults)
+            let summary = item.view as! NSHostingView<DailyBudgetMenu>
+            summary.layoutSubtreeIfNeeded()
+            precondition(summary.frame.size == NSSize(width: 306, height: layout.height - layout.buttonHeight))
+            precondition(summary.rootView.openHistory != nil)
+            let sample = NSHostingView(rootView: DailyBudgetView(budget: temporary, openHistory: {}, layout: layout))
+            sample.sizingOptions = []
+            sample.frame = summary.bounds
+            sample.layoutSubtreeIfNeeded()
+            precondition(sample.fittingSize.height <= sample.bounds.height)
+            if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"], layout.height == small.height {
+                let rep = sample.bitmapImageRepForCachingDisplay(in: sample.bounds)!
+                sample.cacheDisplay(in: sample.bounds, to: rep)
+                try rep.representation(using: .png, properties: [:])!
+                    .write(to: URL(fileURLWithPath: output).appendingPathComponent("global-short.png"))
+            }
+            BudgetDiagnostics.record(temporary, visible: true, defaults: defaults)
+            let report = try JSONSerialization.jsonObject(with: defaults.data(forKey: BudgetDiagnostics.key)!) as! [String: Any]
+            precondition(report["detailsAvailable"] as? Bool == false && report["detailsExpanded"] as? Bool == false)
+            precondition(report["previewExpanded"] as? Bool == false)
+            let daily = makeMenu().items[0].view as! BudgetDisclosureView
+            precondition(daily.expanded == detailsOpen && daily.previewExpanded)
+            precondition(daily.frame.width == (detailsOpen ? 596 : 306))
+        }
         precondition(tallLayout.height == 600 && small.height == 440)
         precondition(BudgetMenuLayout(visibleHeight: 750).height == 560)
         try checkColumns(rollover, tallLayout, name: "rollover")
         let footerMenu = makeMenu()
         let footerView = footerMenu.items[0].view as! BudgetDisclosureView
         footerView.previewButton.performClick(nil)
+        try checkGlobalMenu(tallLayout, detailsOpen: true)
+        footerView.button.performClick(nil)
+        try checkGlobalMenu(small, detailsOpen: false)
+        footerView.button.performClick(nil)
         let footer = BudgetDisclosureView.footerHeight(in: defaults)
         precondition(footer > 30)
         let adaptive = BudgetMenuLayout(visibleHeight: 800).reserving(footer)
@@ -695,7 +726,6 @@ enum DailyBudgetChecks {
         try checkColumns(paused, small, name: "short-eight")
         footerView.previewButton.performClick(nil)
         try checkColumns(paused, tallLayout, name: "eight-days")
-        try checkColumns(temporary, small, name: "global-short")
         try checkColumns(budget, tallLayout, name: "reserve-tall")
         record(25, 18, reset: resetHour + 168)
         precondition(read(25)!.advice == budgetPercent(12.49) && read(25)!.reduction == rollover.reduction)
@@ -962,7 +992,7 @@ enum DailyBudgetChecks {
         precondition(ahead.paceAction == .onPace && ahead.pace == 1)
         let global = GlobalBudgetPlan(id: "42", deadline: time(26), budget: ahead)!
         let planned = history.budget(at: time(14.25), calendar: calendar, plan: global)!
-        precondition(planned.paceAction == .speedUp && planned.paceCaption.hasPrefix("↑ "))
+        precondition(planned.paceAction == .speedUp && planned.paceAction.title == "↑ Speed up")
         precondition(planned.paceAction.color == .systemRed && planned.accessibilityLabel.contains("Speed up"))
         precondition(planned.pace == ahead.pace && planned.target! > ahead.target!)
         precondition(ahead.availableNow == 6.1 && ahead.statusCaption.string == "12% (+" + budgetPercent(6.1) + ")")
@@ -996,10 +1026,8 @@ enum DailyBudgetChecks {
         precondition(GlobalBudgetPlan(id: "42", deadline: time(180), budget: ahead) == nil)
         precondition(GlobalBudgetPlan(id: "42", deadline: time(14), budget: ahead) == nil)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
-            let panel = VStack(spacing: 6) {
-                DailyBudgetView(budget: planned, openHistory: {})
-                BudgetDetails(budget: planned)
-            }.frame(width: 306).background(Color(white: 0.11)).environment(\.colorScheme, .dark)
+            let panel = DailyBudgetView(budget: planned, openHistory: {})
+                .frame(width: 306).background(Color(white: 0.11)).environment(\.colorScheme, .dark)
             let renderer = ImageRenderer(content: panel)
             renderer.scale = 2
             try NSBitmapImageRep(cgImage: renderer.cgImage!).representation(using: .png, properties: [:])!
@@ -1008,7 +1036,7 @@ enum DailyBudgetChecks {
         record(15.25, 80, reset: refill + 168)
         let tooFast = history.budget(at: time(15.25), calendar: calendar, plan: global)!
         precondition(tooFast.signal == .slowDown && tooFast.availableNow == nil)
-        precondition(tooFast.paceAction == .slowDown && tooFast.paceCaption.hasPrefix("↓ "))
+        precondition(tooFast.paceAction == .slowDown && tooFast.paceAction.title == "↓ Slow down")
         precondition(tooFast.planDelta < 0 && tooFast.depletion! < tooFast.deadline)
         record(23.99, 85, reset: refill + 168)
         record(24, 85, reset: refill + 168)
@@ -1034,17 +1062,15 @@ enum DailyBudgetChecks {
         let saved = history.budget(at: time(16.8), calendar: calendar, plan: resetPlan)!
         precondition(saved.availableNow == 38.9 && saved.statusCaption.string == "75%")
         precondition(saved.planStatus == .ahead && saved.signal == .slowDown && saved.planMarker == nil)
-        precondition(saved.paceCaption.hasPrefix("↓ ") && saved.guidance == "Slow down")
+        precondition(saved.paceAction.title == "↓ Slow down" && saved.guidance == "Slow down")
         precondition(saved.resetForecast == .runsOut(saved.depletion!) && saved.depletion! < time(26))
         precondition(saved.forecastRow?.label == "Runs out at this pace" && saved.savingsSummary?.contains("Includes") == true)
         precondition(abs(saved.originalPace! - 100 / 25.5) < 1e-8 && abs(saved.target! - 75 / 9.2) < 1e-8)
         if let output = ProcessInfo.processInfo.environment["DAILY_RENDER_DIR"] {
             for dark in [true, false] {
                 NSAppearance(named: dark ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance {
-                    let panel = VStack(spacing: 6) {
-                        DailyBudgetView(budget: saved, openHistory: {})
-                        BudgetDetails(budget: saved)
-                    }.frame(width: 306).background(Color(white: dark ? 0.11 : 0.98))
+                    let panel = DailyBudgetView(budget: saved, openHistory: {})
+                        .frame(width: 306).background(Color(white: dark ? 0.11 : 0.98))
                         .environment(\.colorScheme, dark ? .dark : .light)
                     let renderer = ImageRenderer(content: panel)
                     renderer.scale = 2
@@ -1061,6 +1087,27 @@ enum DailyBudgetChecks {
         let empty = history.budget(at: time(18.8), calendar: calendar, plan: resetPlan)!
         precondition(empty.resetForecast == .exhausted && empty.advice == "0%" && empty.forecastRow == nil)
         precondition(empty.pausedBalance == nil)
+        precondition(empty.paceAction.title == "Used up")
+        precondition(measuring.paceAction.title == "Measuring" && measuring.paceRates.string.hasPrefix("… / "))
+        precondition(matched.paceAction.title == "✓ On target")
+        for sample in [planned, saved, matched, measuring, empty, partial] {
+            let rates = sample.paceRates
+            let current = sample.pace.map(paceNumber) ?? "…"
+            precondition(rates.string == current + " / " + sample.targetCaption)
+            let size = sample.paceImage(height: 21).size
+            precondition(size.width == max(59, ceil(rates.size().width)) && size.height == 21)
+            for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+                NSAppearance(named: appearance)!.performAsCurrentDrawingAppearance {
+                    let expected = sample.paceAction.color.usingColorSpace(.sRGB)!
+                    let neutral = NSColor.labelColor.usingColorSpace(.sRGB)!
+                    precondition(expected != neutral)
+                    for index in 0..<rates.length {
+                        let color = rates.attribute(.foregroundColor, at: index, effectiveRange: nil) as! NSColor
+                        precondition(color.usingColorSpace(.sRGB)! == (index < current.utf16.count ? expected : neutral))
+                    }
+                }
+            }
+        }
 
         for speed in [2.0, saved.target!] {
             history.clear()

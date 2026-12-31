@@ -26,6 +26,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private let state: AppState
     private let statusItem: NSStatusItem
     private let publicResetMenu: PublicResetMenu
+    private var openMenuShowsDetailsControl: Bool?
     private lazy var commands = Self.commands(target: self)
     private var cancellables: Set<AnyCancellable> = []
 
@@ -67,6 +68,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                     statusItem.isVisible = state.isMenuBarItemVisible
                 }
                 updateTitle()
+                if let openMenuShowsDetailsControl, let daily = state.dailyBudget,
+                   openMenuShowsDetailsControl != daily.detailsAvailable, let menu = statusItem.menu {
+                    reopenMenu(menu)
+                }
             }
             .store(in: &cancellables)
     }
@@ -94,15 +99,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
                                           extraRows: max(0, credits.count - 2))
             let budget = DailyBudgetMenu(state: state, initial: daily, layout: layout)
             menu.addItem(budget.menuItem { [weak self, weak menu] in
-                // AppKit caches the widest item during tracking. Reopen a fresh
-                // menu at the same status button so it can shrink as well as grow.
-                menu?.cancelTrackingWithoutAnimation()
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, statusItem.isVisible else { return }
-                    statusItem.menu?.removeAllItems()
-                    configureMenu()
-                    statusItem.button?.performClick(nil)
-                }
+                if let menu { self?.reopenMenu(menu) }
             })
             menu.addItem(.separator())
         }
@@ -110,6 +107,25 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(publicResetMenu.historyItem)
         menu.addItem(.separator())
         commands.forEach { menu.addItem($0) }
+    }
+
+    // AppKit caches the widest item during tracking. A new menu can shrink as well as grow.
+    private func reopenMenu(_ menu: NSMenu) {
+        menu.cancelTrackingWithoutAnimation()
+        DispatchQueue.main.async { [weak self] in
+            guard let self, statusItem.isVisible else { return }
+            statusItem.menu?.removeAllItems()
+            configureMenu()
+            statusItem.button?.performClick(nil)
+        }
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        openMenuShowsDetailsControl = state.dailyBudget?.detailsAvailable
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        openMenuShowsDetailsControl = nil
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -561,7 +577,8 @@ enum BudgetDiagnostics {
                 return row
             }
         ]
-        report["detailsExpanded"] = BudgetDisclosureView.isExpanded(in: defaults)
+        report["detailsAvailable"] = budget.detailsAvailable
+        report["detailsExpanded"] = budget.detailsAvailable && BudgetDisclosureView.isExpanded(in: defaults)
         report["previewAvailable"] = budget.previewWeek != nil
         report["previewExpanded"] = budget.previewWeek != nil && BudgetDisclosureView.isPreviewExpanded(in: defaults)
         if let forecast = BudgetForecast(budget: budget) {
@@ -574,6 +591,8 @@ enum BudgetDiagnostics {
         report["pacePerHour"] = budget.pace
         report["targetPerHour"] = budget.target
         report["paceAction"] = budget.paceAction.rawValue
+        report["paceTitle"] = budget.paceAction.title
+        report["paceRates"] = budget.paceRates.string
         report["paceCaption"] = budget.paceCaption
         report["targetCaption"] = budget.targetCaption
         report["originalPacePerHour"] = budget.originalPace

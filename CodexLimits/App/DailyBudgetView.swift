@@ -102,10 +102,25 @@ extension DailyBudget {
     enum PaceAction: String {
         case waiting, onPace, speedUp, slowDown, exhausted
 
+        var title: String {
+            switch self {
+            case .waiting: return String(localized: "Measuring")
+            case .onPace: return "✓ " + String(localized: "On target")
+            case .speedUp: return "↑ " + String(localized: "Speed up")
+            case .slowDown: return "↓ " + String(localized: "Slow down")
+            case .exhausted: return String(localized: "Used up")
+            }
+        }
+
         var color: NSColor {
             switch self {
             case .waiting: return .secondaryLabelColor
-            case .onPace: return MenuBarPresentation.metricColor(.normal)
+            case .onPace:
+                return NSColor(name: nil) { appearance in
+                    appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                        ? .systemGreen
+                        : NSColor(srgbRed: 0.06, green: 0.46, blue: 0.16, alpha: 1)
+                }
             case .speedUp, .slowDown, .exhausted: return .systemRed
             }
         }
@@ -130,15 +145,17 @@ extension DailyBudget {
 
     var targetCaption: String { target.map { targetBound + paceNumber($0) } ?? "…" }
 
-    var paceCaption: String {
-        guard let pace else { return "…" }
-        let arrow: String
-        switch paceAction {
-        case .speedUp: arrow = "↑ "
-        case .slowDown: arrow = "↓ "
-        case .waiting, .onPace, .exhausted: arrow = ""
-        }
-        return arrow + paceNumber(pace)
+    var paceCaption: String { pace.map(paceNumber) ?? "…" }
+
+    var paceRates: NSAttributedString {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 8, weight: .medium)
+        let rates = NSMutableAttributedString(string: paceCaption, attributes: [
+            .font: font, .foregroundColor: paceAction.color
+        ])
+        rates.append(NSAttributedString(string: " / " + targetCaption, attributes: [
+            .font: font, .foregroundColor: NSColor.labelColor
+        ]))
+        return rates
     }
 
     // All three regions and the plan marker share the preferred budget scale.
@@ -257,25 +274,18 @@ extension DailyBudget {
     }
 
     func paceImage(height: CGFloat) -> NSImage {
-        func text(_ string: String, color: NSColor, weight: NSFont.Weight) -> NSAttributedString {
-            NSAttributedString(string: string, attributes: [
-                .font: NSFont.monospacedDigitSystemFont(ofSize: 7.5, weight: weight),
-                .foregroundColor: color
-            ])
-        }
-        let top = text(String(localized: "Target"), color: .labelColor, weight: .regular)
-        let bottom = text(String(localized: "Current"), color: .labelColor, weight: .regular)
-        let goal = text(targetCaption, color: .labelColor, weight: .semibold)
-        let actual = text(paceCaption, color: paceAction.color, weight: .semibold)
-        // Keep the arrow slot stable at ordinary rates. Expand only for wider numbers.
-        let reserve = text("↑ " + paceNumber(9.99), color: .labelColor, weight: .semibold)
-        let width = ceil(max(top.size().width, bottom.size().width)) + 3
-            + ceil(max(goal.size().width, actual.size().width, reserve.size().width))
+        let action = paceAction
+        let title = NSAttributedString(string: action.title, attributes: [
+            .font: NSFont.systemFont(ofSize: 8.5, weight: .semibold),
+            .foregroundColor: action.color
+        ])
+        let rates = paceRates
+        // Keep the section stable as guidance changes, allowing for unusually wide rates.
+        let width = max(59, ceil(title.size().width), ceil(rates.size().width))
         return NSImage(size: NSSize(width: width, height: height), flipped: false) { _ in
-            for (label, value, center) in [(top, goal, height * 0.75), (bottom, actual, height * 0.25)] {
-                let y = (center - label.size().height / 2).rounded()
-                label.draw(at: NSPoint(x: 0, y: y))
-                value.draw(at: NSPoint(x: width - ceil(value.size().width), y: y))
+            for (line, center) in [(title, height * 0.75), (rates, height * 0.25)] {
+                let size = line.size()
+                line.draw(at: NSPoint(x: (width - size.width) / 2, y: (center - size.height / 2).rounded()))
             }
             return true
         }
@@ -284,6 +294,7 @@ extension DailyBudget {
 
 /// Leave room for the native command rows and the menu margins on this display.
 struct BudgetMenuLayout {
+    static let summaryWidth: CGFloat = 306
     private var available: CGFloat
     var height: CGFloat { max(440, min(600, available)) }
     private var expansion: CGFloat { (height - 440) / 160 }
@@ -310,8 +321,10 @@ struct BudgetMenuLayout {
 }
 
 extension DailyBudget {
+    var detailsAvailable: Bool { globalPlan == nil }
+
     var previewWeek: WeeklyOutlook? {
-        guard globalPlan == nil, let weekly, weekly.futureWeight > 0, weekly.available > 0 else { return nil }
+        guard detailsAvailable, let weekly, weekly.futureWeight > 0, weekly.available > 0 else { return nil }
         return weekly
     }
 }
@@ -354,8 +367,13 @@ struct DailyBudgetMenu: View {
             DispatchQueue.main.async { SettingsWindowController.shared.show(.dailyUsage) }
         }
         let summary = NSHostingView(rootView: content)
-        let panel = NSHostingView(rootView: DailyBudgetMenu(state: state, initial: initial, layout: content.layout, section: .details))
         summary.sizingOptions = []
+        guard initial.detailsAvailable else {
+            summary.setFrameSize(NSSize(width: BudgetMenuLayout.summaryWidth, height: layout.height - layout.buttonHeight))
+            item.view = summary
+            return item
+        }
+        let panel = NSHostingView(rootView: DailyBudgetMenu(state: state, initial: initial, layout: content.layout, section: .details))
         panel.sizingOptions = []
         let view = BudgetDisclosureView(summary: summary, content: panel, preview: preview, defaults: defaults, layout: content.layout)
         view.onToggle = onToggle
@@ -369,7 +387,7 @@ struct DailyBudgetMenu: View {
 final class BudgetDisclosureView: NSView {
     nonisolated private static let key = "CodexLimits.budgetDetailsExpanded"
     nonisolated private static let previewKey = "CodexLimits.budgetPreviewExpanded"
-    private static let left: CGFloat = 306
+    private static let left = BudgetMenuLayout.summaryWidth
     private static let right: CGFloat = 290
     private let defaults: UserDefaults
     private let separator = NSBox()
@@ -978,46 +996,6 @@ struct BudgetDetails: View {
     }
 
     private var contents: some View {
-        Group {
-            if budget.globalPlan != nil {
-                globalDetails
-            } else {
-                ordinaryDetails
-            }
-        }
-        .font(.system(size: 13)).monospacedDigit()
-        .frame(width: 266)
-        .padding(.horizontal, 12).padding(.top, layout.verticalInset)
-    }
-
-    private var globalDetails: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Text(budget.usageLabel)
-                Spacer()
-                Text(budget.summary)
-            }
-            if let original = budget.originalPace {
-                HStack {
-                    Text("Original pace")
-                    Spacer()
-                    Text(rate(original))
-                }
-            }
-            if let week = budget.weekly {
-                HStack {
-                    Text("Weekly reset")
-                    Spacer()
-                    Text(week.reset, format: .dateTime.day().month(.abbreviated).hour().minute())
-                }
-            }
-            Text("Global reset time may change. Your regular daily plan resumes automatically.")
-                .font(.caption).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var ordinaryDetails: some View {
         VStack(spacing: layout.gap) {
             if let week = budget.weekly {
                 if let forecast = BudgetForecast(budget: budget) {
@@ -1067,6 +1045,9 @@ struct BudgetDetails: View {
             }
             preferredControl
         }
+        .font(.system(size: 13)).monospacedDigit()
+        .frame(width: 266)
+        .padding(.horizontal, 12).padding(.top, layout.verticalInset)
     }
 
     private var preferredControl: some View {

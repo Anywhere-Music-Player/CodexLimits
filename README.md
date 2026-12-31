@@ -37,23 +37,31 @@ Both examples show **4% used today** with two full days after today. The preferr
 | Weekly balance now | 54% | 24% |
 | Today's plan | 13% | 9.33% |
 | Available today | **9%** | **5.33%** |
-| Saved so far | 6.2 pp | 3.3 pp |
+| Saved so far | 6.3 pp | 3.4 pp |
 
 On the right, 28% divided across three days gives about 9.33% per day. After spending 4%, you have 5.33% left today. The crossed-out 13% stays saved as your preference. Hatching shows the unavailable part of the meter. A partial final day counts only until the scheduled weekly reset.
 
-The menu bar shows the balance without adding the savings to it. The left example has 9 percentage points left, including 6.2 saved by spending less than the original plan. When a global reset plan uses the same balance as the weekly indicator, the menu bar shows that balance only once.
+The menu bar shows the balance without adding the savings to it. The left example has 9 percentage points left, including 6.3 saved by spending less than the original plan. When a global reset plan uses the same balance as the weekly indicator, the menu bar shows that balance only once.
 
 Click **Budget details** to open a second column on the right. The daily chart and history stay on the left. Both charts adapt to the available screen height.
 
 **Forecast until reset** compares your preferred daily budget with the remaining weekly balance. Blue shows recorded usage. If your preference would exhaust the balance early, a dashed red line shows when, and green shows the daily plan that lasts until reset. Otherwise, the panel shows the weekly reserve at your preferred rate. The last partial day includes the reset time.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/Forecast-Dark.png">
+    <img src="Docs/Images/Forecast-Light.png" width="626" alt="The daily chart beside a forecast showing an 11-point shortfall at 13% per day and a plan of 9.33% per day">
+  </picture>
+</p>
+<p align="center"><sub>Full-size HEIC · Weekly forecast (<a href="Docs/Images/Forecast-Light.heic">Light</a> · <a href="Docs/Images/Forecast-Dark.heic">Dark</a>)</sub></p>
+
 Open **What if I use more today?** below the charts to preview how much you would borrow from later days. It works with Budget details open or closed. The menu remembers both disclosure states separately. The simulated amount never changes your budget or usage history.
 
 In the menu bar, **10.49% (−2.3%)** means you have 10.49% left today and have spent 2.3 percentage points more than the dashed line allows so far. A plus means you have spent less. The difference disappears when it rounds to zero.
 
-The **−0.51%** beside **Preferred daily budget** explains how the weekly balance reduced your preferred 14% to 13.49% today. Spending 3% leaves 10.49%. **Stop now** previews tomorrow if you leave the entire remaining allowance unused.
+In the forecast above, **−3.67%** beside **Preferred daily budget** shows why today’s plan is 9.33% instead of 13%. Spending 13% each day would leave you 11 points short. **Stop now** previews tomorrow if you leave the remaining allowance unused.
 
-<sub>26.12.7 · Examples use sample data. The app renders the charts, meters and settings. The surrounding menu layout and command rows are simulated. Times follow the local clock.</sub>
+<sub>26.12.8 · Examples use sample data. The app renders the charts, meters, pace indicators and settings. The surrounding menu layout and command rows are simulated. Times follow the local clock.</sub>
 
 ## 🚦 When should I slow down?
 
@@ -74,9 +82,35 @@ The **−0.51%** beside **Preferred daily budget** explains how the weekly balan
 
 The daily chart's dashed line follows an even pace. The solid line tracks what remains. **Spent less** and **Spent more** compare total spending so far with the daily plan. Orange warns of a fast pace. Red calls for slowing down or flags an exhausted budget. The meter's plan marker disappears when the budget is green.
 
-The menu bar shows **Target** and **Current** beside the remaining percentage. Both rates use percentage points per hour (pp/h). **Target** divides the remaining budget by the hours left. **Current** uses up to the last hour of observations and shows **…** until there are ten minutes of readings.
+The menu bar shows guidance above **Current / Target**. Both rates use percentage points per hour (pp/h). **Current** uses up to the last hour of observations and shows **…** until there are ten minutes of readings. **Target** divides the remaining budget by the hours left.
 
-The arrows beside **Current** suggest what to do. In a daily plan, a red **↓** means slow down to last until the deadline. With **Plan until this reset** active, a red **↑** means speed up if you want to use the entire balance before the announced reset. A red **↓** warns when spending too fast puts the reset plan at risk. Green means no adjustment is suggested. The meter tracks the balance separately.
+The current rate matches the color of the guidance. The slash and target stay neutral. **Measuring** means the app is still collecting readings. **Used up** means the available balance has reached zero.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/PaceWait-Dark.png">
+    <img src="Docs/Images/PaceWait-Light.png" width="336" alt="Measuring with an unknown current rate and a target of 7.82">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/PaceMatch-Dark.png">
+    <img src="Docs/Images/PaceMatch-Light.png" width="336" alt="On target with both rates at 7.82 points per hour">
+  </picture>
+</p>
+<p align="center"><sub>Full-size HEIC · Measuring (<a href="Docs/Images/PaceWait-Light.heic">Light</a> · <a href="Docs/Images/PaceWait-Dark.heic">Dark</a>) · On target (<a href="Docs/Images/PaceMatch-Light.heic">Light</a> · <a href="Docs/Images/PaceMatch-Dark.heic">Dark</a>)</sub></p>
+
+With 86% left and a global reset in 11 hours, the target is **7.82 pp/h**. At **2.00**, you could use more before the reset. At **10.00**, you would run out early.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/PaceFast-Dark.png">
+    <img src="Docs/Images/PaceFast-Light.png" width="336" alt="Speed up with the current rate of 2.00 in red and a target of 7.82">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/Images/PaceSlow-Dark.png">
+    <img src="Docs/Images/PaceSlow-Light.png" width="336" alt="Slow down with the current rate of 10.00 in red and a target of 7.82">
+  </picture>
+</p>
+<p align="center"><sub>Full-size HEIC · Speed up (<a href="Docs/Images/PaceFast-Light.heic">Light</a> · <a href="Docs/Images/PaceFast-Dark.heic">Dark</a>) · Slow down (<a href="Docs/Images/PaceSlow-Light.heic">Light</a> · <a href="Docs/Images/PaceSlow-Dark.heic">Dark</a>)</sub></p>
 
 If tracking starts late, **Since** shows when it began. The symbols ≤ and ≥ mark bounds when readings are incomplete.
 
@@ -132,7 +166,7 @@ The choice lasts only while CodexLimits is running. A new announcement or restar
 </p>
 <p align="center"><sub>Full-size HEIC · Global resets (<a href="Docs/Images/GlobalResets-Light.heic">Light</a> · <a href="Docs/Images/GlobalResets-Dark.heic">Dark</a>) · Active plan (<a href="Docs/Images/GlobalPlan-Light.heic">Light</a> · <a href="Docs/Images/GlobalPlan-Dark.heic">Dark</a>)</sub></p>
 
-The gray dashed **Original** line distributes the opening balance evenly until the announced reset. The green dashed **Target** line starts at the current balance and reaches zero at that same time. **Budget details** shows the original pace.
+The gray dashed **Original** line distributes the opening balance evenly until the announced reset. The green dashed **Target** line starts at the current balance and reaches zero at that same time. While this plan is active, the menu narrows to one column. The **Budget details** button, forecast panel and spending preview disappear. When daily planning resumes, each panel returns to its previous open or closed state.
 
 Here the plan runs from a refill at 01:00 until 02:00 the next morning. At 15:00, the original plan would have 44% left. The actual **86%** balance includes **42 percentage points saved**. To use all 86 points over the next 11 hours, the target is **7.82 pp/h**. At 2 pp/h, about **64%** would remain unused.
 
